@@ -1,5 +1,6 @@
 import { seedExperiments } from "@/data/seedExperiments";
 import { LabExperimentLoader } from "@/components/Lab/LabExperimentLoader";
+import { LoadingMessage } from "@/components/UI/LoadingMessage";
 import { Suspense } from "react";
 
 export function generateStaticParams() {
@@ -8,7 +9,7 @@ export function generateStaticParams() {
 
 export default function LabPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<div className="rounded-3xl bg-white p-12 text-center">جارٍ تجهيز المختبر...</div>}>
+    <Suspense fallback={<LoadingMessage kind="lab" />}>
       <LabPageContent params={params} />
     </Suspense>
   );

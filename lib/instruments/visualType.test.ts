@@ -16,4 +16,10 @@ describe("instrument visual type detection", () => {
       visualType: "multimeter",
     })).toBe("multimeter");
   });
+
+  it("detects general science instruments in either language", () => {
+    expect(resolveToolVisualType({ id: "custom-5", nameAr: "مقياس حرارة", nameEn: "Thermometer" })).toBe("thermometer");
+    expect(resolveToolVisualType({ id: "custom-6", nameAr: "مقياس ضغط جوي", nameEn: "Barometer" })).toBe("barometer");
+    expect(resolveToolVisualType({ id: "custom-7", nameAr: "مجسم الكرة الأرضية", nameEn: "Globe" })).toBe("globe");
+  });
 });

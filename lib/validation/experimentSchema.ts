@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { instrumentVisualTypes } from "@/types/experiment";
+import { instrumentVisualTypes, subjects } from "@/types/experiment";
 
 const stepActionSchema = z.enum([
   "add",
@@ -38,7 +38,7 @@ export const experimentSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   titleEn: z.string().min(1),
-  subject: z.enum(["chemistry", "physics", "biology"]),
+  subject: z.enum(subjects),
   grade: z.string().min(1),
   difficulty: z.enum(["easy", "medium", "hard"]),
   objective: z.string().min(1),
@@ -51,7 +51,9 @@ export const experimentSchema = z.object({
   steps: z.array(z.object({
     id: z.string().min(1),
     title: z.string().min(1),
+    titleEn: z.string().optional(),
     instruction: z.string().min(1),
+    instructionEn: z.string().optional(),
     action: stepActionSchema,
     condition: z.object({
       toolId: z.string().min(1),
@@ -61,8 +63,10 @@ export const experimentSchema = z.object({
       temperature: z.number().optional(),
     }),
     hint: z.string().min(1),
+    hintEn: z.string().optional(),
     visualEffect: z.enum(["pour", "mix", "bubble", "heat", "measure", "observe", "none"]),
     safetyWarning: z.string().optional(),
+    safetyWarningEn: z.string().optional(),
   })),
   outcome: z.object({
     finalColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -71,12 +75,20 @@ export const experimentSchema = z.object({
     temperature: z.number(),
     meterReadings: z.record(z.string(), z.number()),
     observations: z.array(z.string()),
+    observationsEn: z.array(z.string()).optional(),
     conclusion: z.string().min(1),
+    conclusionEn: z.string().optional(),
   }),
+  objectiveEn: z.string().optional(),
+  theoryEn: z.string().optional(),
+  gradeEn: z.string().optional(),
+  safetyNotesEn: z.array(z.string()).optional(),
   quiz: z.array(z.object({
     id: z.string().min(1),
     prompt: z.string().min(1),
+    promptEn: z.string().optional(),
     options: z.array(z.string()).min(2),
+    optionsEn: z.array(z.string()).optional(),
     answerIndex: z.number().int().nonnegative(),
   })).optional(),
 });

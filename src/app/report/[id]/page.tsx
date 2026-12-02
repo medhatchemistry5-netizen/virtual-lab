@@ -1,6 +1,7 @@
 import { ReportPageClient } from "@/components/Report/ReportPageClient";
 import { seedExperiments } from "@/data/seedExperiments";
 import { Suspense } from "react";
+import { LoadingMessage } from "@/components/UI/LoadingMessage";
 
 export function generateStaticParams() {
   return seedExperiments.map((experiment) => ({ id: experiment.id }));
@@ -8,7 +9,7 @@ export function generateStaticParams() {
 
 export default function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<div className="rounded-lg bg-white p-10 text-center">جارٍ تجهيز التقرير...</div>}>
+    <Suspense fallback={<LoadingMessage kind="report" />}>
       <ReportPageContent params={params} />
     </Suspense>
   );

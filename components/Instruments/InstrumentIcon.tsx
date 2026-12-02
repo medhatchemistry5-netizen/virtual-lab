@@ -180,6 +180,44 @@ export function InstrumentIcon({
           <path d="M29 63h22" stroke="#64748b" strokeWidth="4" strokeLinecap="round" />
         </g>
       )}
+      {visual === "globe" && (
+        <g>
+          <circle cx="36" cy="31" r="22" fill="#0ea5e9" stroke="#bae6fd" strokeWidth="2.5" />
+          <path d="M22 18q5-7 12-4l-2 7 6 3-4 5-7-1-2 7-6-4-1-8Zm22 1 7 2 4 7-6 2-1 8-7-2 1-7-5-4Z" fill="#4ade80" stroke="#bbf7d0" strokeWidth="1.2" />
+          <path d="M18 31q18 8 36 0M36 9q-10 10-8 22 0 12 8 22m0-44q10 10 8 22 0 12-8 22" fill="none" stroke="#e0f2fe" strokeOpacity=".52" strokeWidth="1.4" />
+          <path d="M16 53q20 10 40 0m-34 5h28m-14-4v7" fill="none" stroke={`url(#${id}-metal)`} strokeWidth="3" strokeLinecap="round" />
+          <path d="M23 18q6-8 15-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+        </g>
+      )}
+      {visual === "thermometer" && (
+        <g>
+          <rect x="30" y="9" width="12" height="43" rx="6" fill={`url(#${id}-glass)`} stroke="#e0f2fe" strokeWidth="2.5" />
+          <circle cx="36" cy="54" r="10" fill="#ef4444" stroke="#fecaca" strokeWidth="2" />
+          <path d="M36 48V19" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" />
+          <path d="M43 18h6m-6 8h4m-4 8h6m-6 8h4" stroke="#f8fafc" strokeWidth="2" strokeLinecap="round" />
+          <path d="M33 14v27" stroke="#fff" strokeWidth="2" opacity=".75" />
+        </g>
+      )}
+      {visual === "barometer" && (
+        <g>
+          <circle cx="36" cy="34" r="24" fill={`url(#${id}-metal)`} stroke="#e2e8f0" strokeWidth="3" />
+          <circle cx="36" cy="34" r="18" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2" />
+          <path d="M23 41a15 15 0 0 1 26-14" fill="none" stroke="#7dd3fc" strokeWidth="3" />
+          <path d="m36 34 9-10" stroke="#f8fafc" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="36" cy="34" r="3" fill="#facc15" />
+          <path d="M25 25v4m22 13-4-2m-7-16v-4" stroke="#f8fafc" strokeWidth="1.5" />
+          <path d="M28 61h16" stroke="#475569" strokeWidth="4" strokeLinecap="round" />
+        </g>
+      )}
+      {visual === "solar-lamp" && (
+        <g>
+          <path d="M27 29q0-16 9-22 9 6 9 22l-5 7H32Z" fill={`url(#${id}-light)`} stroke="#fed7aa" strokeWidth="2" />
+          <path d="M30 30h12m-9 7h6v9h-6Z" fill={`url(#${id}-metal)`} stroke="#e2e8f0" strokeWidth="1.5" />
+          <path d="M28 46h16m-8 0v12m-13 3h26" fill="none" stroke={`url(#${id}-metal)`} strokeWidth="4" strokeLinecap="round" />
+          <path d="M19 18 14 14m39 4 5-4M36 2V0" stroke="#fde68a" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M31 13q5-6 10 0" fill="none" stroke="#fff7ae" strokeWidth="2" />
+        </g>
+      )}
       {visual === "generic" && (
         <g>
           <path d="M24 15h24v7h-3v29q0 8-9 8t-9-8V22h-3Z" fill={`url(#${id}-glass)`} stroke="#e0f2fe" strokeWidth="2.5" />

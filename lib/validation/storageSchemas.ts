@@ -16,6 +16,7 @@ export const labSessionSchema = z.object({
   completedStepIds: z.array(z.string()),
   observations: z.array(z.object({
     text: z.string(),
+    textEn: z.string().optional(),
     time: z.string(),
     stepId: z.string(),
   })),

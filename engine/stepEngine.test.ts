@@ -14,6 +14,7 @@ const step: Step = {
     quantity: 50,
   },
   hint: "استخدم الكأس واسكب الحمض",
+  hintEn: "Use the beaker and pour the acid",
   visualEffect: "pour",
 };
 
@@ -56,5 +57,15 @@ describe("evaluateAction", () => {
       action: "pour",
     });
     expect(result.correct).toBe(false);
+  });
+
+  it("returns English feedback when requested", () => {
+    const result = evaluateAction(step, {
+      toolId: "beaker",
+      materialId: "water",
+      action: "pour",
+      quantity: 50,
+    }, "en");
+    expect(result.message).toBe("Use the beaker and pour the acid");
   });
 });

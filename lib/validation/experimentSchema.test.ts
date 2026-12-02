@@ -8,4 +8,14 @@ describe("experiment seed validation", () => {
       expect(experimentSchema.safeParse(experiment).success).toBe(true);
     }
   });
+
+  it("accepts the general science seeds with bilingual objectives and steps", () => {
+    const generalScienceExperiments = seedExperiments.filter((experiment) => experiment.subject === "general_science");
+    expect(generalScienceExperiments).toHaveLength(2);
+    for (const experiment of generalScienceExperiments) {
+      expect(experiment.objectiveEn).toBeTruthy();
+      expect(experiment.steps.every((step) => step.titleEn && step.instructionEn && step.hintEn)).toBe(true);
+      expect(experimentSchema.safeParse(experiment).success).toBe(true);
+    }
+  });
 });

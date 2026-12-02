@@ -5,10 +5,11 @@ import { z } from "zod";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/auth/adminSession";
 import { addExperimentVisualTypes } from "@/lib/instruments/visualType";
 import { experimentSchema } from "@/lib/validation/experimentSchema";
+import { subjects } from "@/types/experiment";
 
 const generationRequestSchema = z.object({
   topic: z.string().trim().min(4).max(500),
-  subject: z.enum(["chemistry", "physics", "biology"]),
+  subject: z.enum(subjects),
   grade: z.string().trim().min(2).max(80),
 });
 
@@ -64,11 +65,12 @@ export async function POST(request: Request) {
             content: [{
               type: "input_text",
               text: [
-                "أنشئ تجربة مدرسية تفاعلية باللغة العربية ككائن JSON فقط.",
-                "التزم بدقة بالمخطط المطلوب: id,title,titleEn,subject,grade,difficulty,objective,theory,durationMinutes,visible,safetyNotes,tools,materials,steps,outcome,quiz اختياري.",
+                "أنشئ تجربة مدرسية تفاعلية ثنائية اللغة (العربية والإنجليزية) ككائن JSON فقط.",
+                "التزم بدقة بالمخطط المطلوب: id,title,titleEn,subject,grade,gradeEn,difficulty,objective,objectiveEn,theory,theoryEn,durationMinutes,visible,safetyNotes,safetyNotesEn,tools,materials,steps,outcome,quiz اختياري.",
                 "يحتوي كل Tool على id,nameAr,nameEn,icon,capacity اختياري,unit اختياري.",
                 "يحتوي كل Material على id,nameAr,nameEn,color بصيغة #RRGGBB,icon,concentration اختياري,quantityUnit من ml أو g أو drops.",
-                "كل Step يحتوي id,title,instruction,action,condition{toolId,materialId اختياري,action,quantity اختياري,temperature اختياري},hint,visualEffect,safetyWarning اختياري.",
+                "كل Step يحتوي id,title,titleEn,instruction,instructionEn,action,condition{toolId,materialId اختياري,action,quantity اختياري,temperature اختياري},hint,hintEn,visualEffect,safetyWarning اختياري,safetyWarningEn اختياري.",
+                "يحتوي outcome على observations بالعربية وobservationsEn بالإنجليزية، وconclusion بالعربية وconclusionEn بالإنجليزية.",
                 "اجعل action واحداً من add,pour,mix,heat,measure,connect,observe,switch-on,adjust-lens,apply-reagent.",
                 "اجعل visualEffect واحداً من pour,mix,bubble,heat,measure,observe,none.",
                 "يجب أن تشير كل خطوة إلى أداة موجودة في tools، وكل مادة مستخدمة إلى materials.",

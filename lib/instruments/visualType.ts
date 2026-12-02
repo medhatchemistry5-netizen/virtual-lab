@@ -1,6 +1,10 @@
 import type { Experiment, InstrumentVisualType, ToolRef } from "@/types/experiment";
 
 const visualMatchers: Array<[InstrumentVisualType, RegExp]> = [
+  ["globe", /globe|earth|الكرة الارضية|كرة ارضية/],
+  ["thermometer", /thermometer|temperature|مقياس حرارة|ترمومتر/],
+  ["barometer", /barometer|مقياس ضغط|بارومتر/],
+  ["solar-lamp", /heat.?lamp|solar.?lamp|مصباح حراري/],
   ["microscope", /microscope|مجهر/],
   ["multimeter", /multimeter|ammeter|voltmeter|ملتيميتر|اميتر|فولتميتر/],
   ["pendulum", /pendulum|بندول/],

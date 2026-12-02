@@ -25,6 +25,8 @@ import { parseLabSession, readLabSessionSnapshot, updateLabSession } from "@/lib
 import { subscribeToBrowserSnapshot } from "@/lib/storage/browserStore";
 import { parseSchoolSettings, readSchoolSettingsSnapshot, SCHOOL_SETTINGS_KEY } from "@/lib/storage/schoolSettingsRepository";
 import type { LabSession, TimedObservation } from "@/types/labSession";
+import { localizedExperiment } from "@/lib/i18n";
+import { useLanguage } from "@/components/UI/LanguageProvider";
 
 function LabWorkbenchDropZone({ children }: { children: ReactNode }) {
   const { isOver, setNodeRef } = useDroppable({ id: "lab-workbench" });
@@ -69,6 +71,8 @@ function LabWorkbenchDropZone({ children }: { children: ReactNode }) {
 }
 
 export function LabWorkspace({ experiment }: { experiment: Experiment }) {
+  const { language, t } = useLanguage();
+  const displayExperiment = useMemo(() => localizedExperiment(experiment, language), [experiment, language]);
   const sessionSnapshot = useSyncExternalStore(
     (callback) => subscribeToBrowserSnapshot(
       `virtual-lab.session.${experiment.id}`,
@@ -98,7 +102,8 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
   const [toolSelectionByStep, setToolSelectionByStep] = useState<Record<string, string>>({});
   const [materialSelectionByStep, setMaterialSelectionByStep] = useState<Record<string, string>>({});
   const [quantityByStep, setQuantityByStep] = useState<Record<string, string>>({});
-  const [feedback, setFeedback] = useState("اختر الأداة والمادة المطلوبة، ثم نفّذ الإجراء.");
+  const [feedback, setFeedback] = useState(t("lab.defaultFeedback"));
+  const [feedbackLanguage, setFeedbackLanguage] = useState(language);
   const [feedbackType, setFeedbackType] = useState<"neutral" | "success" | "error">("neutral");
   const [handState, setHandState] = useState<"waiting" | "arriving" | "holding" | "pouring" | "placing">("waiting");
   const [appliedActions, setAppliedActions] = useState<Array<{ stepId: string; action: LabAction }>>([]);
@@ -109,14 +114,14 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
     useSensor(KeyboardSensor),
   );
 
-  const currentStep = experiment.steps[currentIndex];
+  const currentStep = displayExperiment.steps[currentIndex];
   const selectedToolId = currentStep
     ? toolSelectionByStep[currentStep.id] ?? currentStep.condition.toolId
     : "";
   const selectedMaterialId = currentStep
     ? materialSelectionByStep[currentStep.id] ??
       currentStep.condition.materialId ??
-      experiment.materials[0]?.id
+      displayExperiment.materials[0]?.id
     : undefined;
   const quantity = currentStep
     ? quantityByStep[currentStep.id] ?? String(currentStep.condition.quantity ?? 25)
@@ -133,7 +138,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
     () => new Set(appliedLabActions.map((action) => action.materialId).filter(Boolean)),
     [appliedLabActions],
   );
-  const reaction = useMemo(() => evaluateReaction(appliedLabActions), [appliedLabActions]);
+  const reaction = useMemo(() => evaluateReaction(appliedLabActions, language), [appliedLabActions, language]);
   const chemistryReaction = experiment.subject === "chemistry" && appliedMaterialIds.size >= 2
     ? reaction
     : undefined;
@@ -141,7 +146,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
     .reverse()
     .map((action) => experiment.materials.find((material) => material.id === action.materialId))
     .find((material) => material && (material.quantityUnit === "ml" || material.quantityUnit === "drops"));
-  const liquidColor = chemistryReaction && !chemistryReaction.observation.startsWith("لا يحدث")
+  const liquidColor = chemistryReaction?.hasReaction
     ? chemistryReaction.resultColor
     : lastLiquidMaterial?.color ?? "#dbeafe";
   const liquidVolume = appliedLabActions.reduce((total, action) => {
@@ -160,12 +165,23 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
   const pHValue = chemistryReaction?.resultColor === experiment.outcome.finalColor
     ? experiment.outcome.meterReadings.pH?.toFixed(1)
     : undefined;
-  const hasBunsenBurner = experiment.tools.some((tool) => tool.id === "bunsen-burner");
+  const hasHeatSource = experiment.tools.some((tool) => tool.id === "bunsen-burner" || tool.id === "solar-lamp");
   const meterDisplay = experiment.subject === "chemistry"
     ? `pH ${pHValue ?? "--"} • ${temperature}°C`
     : experiment.subject === "physics"
       ? `V ${experiment.outcome.meterReadings.voltage ?? "--"}V • I ${experiment.outcome.meterReadings.current ?? "--"}A`
-      : `تكبير ×${experiment.outcome.meterReadings.magnification ?? "--"} • وضوح ${experiment.outcome.meterReadings.focus ?? "--"}%`;
+    : experiment.subject === "biology"
+      ? `×${experiment.outcome.meterReadings.magnification ?? "--"} • ${experiment.outcome.meterReadings.focus ?? "--"}% ${t("lab.focus")}`
+      : experiment.id === "air-pressure-temperature"
+        ? `P ${isHeating ? 104 : 101} kPa • T ${isHeating ? 35 : 24}°C`
+        : `H₂O ${liquidVolume.toFixed(0)} ml • ${temperature}°C`;
+
+  const visibleFeedback = feedbackLanguage === language ? feedback : t("lab.defaultFeedback");
+
+  function updateFeedback(message: string) {
+    setFeedback(message);
+    setFeedbackLanguage(language);
+  }
 
   function chooseTool(toolId: string) {
     if (!currentStep) return;
@@ -221,7 +237,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
   function executeAction(action: StepAction) {
     if (!currentStep) return;
     if (!labSession?.studentOrGroupName.trim()) {
-      setFeedback("أدخل اسم الطالب أو المجموعة قبل بدء التجربة.");
+      updateFeedback(t("lab.startPrompt"));
       setFeedbackType("error");
       playLabSound("error", soundEnabled);
       return;
@@ -234,13 +250,15 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
       action,
       quantity: Number.isFinite(parsedQuantity) ? parsedQuantity : undefined,
     };
-    const result = evaluateAction(currentStep, actionPayload);
+    const result = evaluateAction(currentStep, actionPayload, language);
 
     if (result.correct) {
-      const now = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+      const now = new Date().toLocaleTimeString(language === "ar" ? "ar-EG" : "en-US", { hour: "2-digit", minute: "2-digit" });
       const nextAppliedActions = [...appliedActions, { stepId: currentStep.id, action: actionPayload }];
       setAppliedActions(nextAppliedActions);
-      const nextReaction = evaluateReaction(nextAppliedActions.map((entry) => entry.action));
+      const nextReaction = evaluateReaction(nextAppliedActions.map((entry) => entry.action), language);
+      const arabicReaction = evaluateReaction(nextAppliedActions.map((entry) => entry.action), "ar");
+      const englishReaction = evaluateReaction(nextAppliedActions.map((entry) => entry.action), "en");
       const uniqueMaterials = new Set(
         nextAppliedActions.map((entry) => entry.action.materialId).filter(Boolean),
       );
@@ -254,13 +272,16 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
         experiment.subject === "chemistry" &&
         introducesNewMaterial &&
         uniqueMaterials.size >= 2;
-      const hasChemicalReaction =
-        attemptedMixture &&
-        !nextReaction.observation.startsWith("لا يحدث");
+      const hasChemicalReaction = attemptedMixture && nextReaction.hasReaction;
       const newObservations: TimedObservation[] = [
-        { text: `تمت خطوة "${currentStep.title}" بنجاح.`, time: now, stepId: currentStep.id },
+        {
+          text: `تمت خطوة "${experiment.steps[currentIndex]?.title ?? currentStep.title}" بنجاح.`,
+          textEn: `Completed step "${experiment.steps[currentIndex]?.titleEn ?? experiment.steps[currentIndex]?.title ?? currentStep.title}".`,
+          time: now,
+          stepId: currentStep.id,
+        },
         ...(attemptedMixture
-          ? [{ text: nextReaction.observation, time: now, stepId: currentStep.id }]
+          ? [{ text: arabicReaction.observation, textEn: englishReaction.observation, time: now, stepId: currentStep.id }]
           : []),
       ];
       const updatedAt = new Date().toISOString();
@@ -273,7 +294,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
           observations: [...session.observations, ...newObservations],
         };
       });
-      setFeedback(
+      updateFeedback(
         attemptedMixture
           ? nextReaction.observation
           : result.message,
@@ -286,6 +307,8 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
         playLabSound("electrical", soundEnabled);
       } else if (experiment.subject === "biology") {
         playLabSound("biology", soundEnabled);
+      } else if (experiment.subject === "general_science") {
+        playLabSound(action === "heat" ? "pour" : "biology", soundEnabled);
       } else {
         playLabSound(nextReaction.bubbles ? "bubbles" : "pour", soundEnabled);
       }
@@ -297,7 +320,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
       if (action === "heat") setIsHeating(true);
       window.setTimeout(() => setHandState("waiting"), 1200);
     } else {
-      setFeedback(result.safetyWarning ? `${result.safetyWarning} ${result.message}` : result.message);
+      updateFeedback(result.safetyWarning ? `${result.safetyWarning} ${result.message}` : result.message);
       setFeedbackType("error");
       playLabSound("error", soundEnabled);
       setHandState("arriving");
@@ -321,7 +344,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
       };
     });
     if (experiment.steps[removedIndex]?.action === "heat") setIsHeating(false);
-    setFeedback("تم التراجع عن آخر خطوة.");
+    updateFeedback(t("lab.undone"));
     setFeedbackType("neutral");
   }
 
@@ -340,7 +363,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
     }));
     setIsHeating(false);
     setReactionFlash(false);
-    setFeedback("تمت إعادة التجربة إلى البداية.");
+    updateFeedback(t("lab.resetDone"));
     setFeedbackType("neutral");
   }
 
@@ -348,55 +371,55 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
     <section className="grid gap-4 xl:grid-cols-[290px_minmax(0,1fr)_280px]">
       <aside className="space-y-4">
         <div className="rounded-3xl border border-sky-200 bg-sky-50 p-5 shadow-sm">
-          <h2 className="font-extrabold text-slate-950">بيانات الطالب أو المجموعة</h2>
+          <h2 className="font-extrabold text-slate-950">{t("lab.enterStudent")}</h2>
           <label className="mt-3 block text-xs font-bold text-slate-600">
-            اسم الطالب أو المجموعة <span className="text-rose-600">*</span>
+            {t("lab.enterStudent")} <span className="text-rose-600">*</span>
             <input
               value={labSession?.studentOrGroupName ?? ""}
               maxLength={120}
               onChange={(event) => updateParticipants(event.target.value, labSession?.groupMembers ?? [])}
-              placeholder="مثال: أحمد محمد أو فريق الابتكار"
+              placeholder={t("lab.enterStudentPlaceholder")}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100"
             />
           </label>
           <label className="mt-3 block text-xs font-bold text-slate-600">
-            أسماء أعضاء المجموعة (اختياري)
+            {t("lab.groupMembers")}
             <input
-              value={labSession?.groupMembers.join("، ") ?? ""}
+              value={labSession?.groupMembers.join(language === "ar" ? "، " : ", ") ?? ""}
               maxLength={500}
               onChange={(event) => updateParticipants(
                 labSession?.studentOrGroupName ?? "",
                 event.target.value.split(/[،,]/).map((name) => name.trim()).filter(Boolean),
               )}
-              placeholder="افصل الأسماء بفواصل"
+              placeholder={t("lab.groupMembersPlaceholder")}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100"
             />
           </label>
         </div>
 
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-extrabold text-sky-600">الهدف العلمي</p>
-          <h1 className="mt-2 text-xl font-extrabold text-slate-950">{experiment.title}</h1>
-          <p className="mt-3 text-sm leading-7 text-slate-600">{experiment.objective}</p>
+          <p className="text-xs font-extrabold text-sky-600">{t("lab.objective")}</p>
+          <h1 className="mt-2 text-xl font-extrabold text-slate-950">{displayExperiment.title}</h1>
+          <p className="mt-3 text-sm leading-7 text-slate-600">{displayExperiment.objective}</p>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
             <motion.div className="h-full rounded-full bg-emerald-500" animate={{ width: `${progress}%` }} />
           </div>
-          <p className="mt-2 text-left text-xs font-bold text-slate-500">{progress}% مكتمل</p>
+          <p className="mt-2 text-left text-xs font-bold text-slate-500">{progress}% {t("lab.progress")}</p>
         </div>
 
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-extrabold">تعليمات السلامة</h2>
+          <h2 className="font-extrabold">{t("lab.safety")}</h2>
           <ul className="mt-3 space-y-2 text-sm text-slate-600">
-            {experiment.safetyNotes.map((note) => (
+            {displayExperiment.safetyNotes.map((note) => (
               <li key={note} className="flex gap-2"><span className="text-amber-500">⚠</span>{note}</li>
             ))}
           </ul>
         </div>
 
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-3 font-extrabold">خطوات العمل</h2>
+          <h2 className="mb-3 font-extrabold">{t("lab.steps")}</h2>
           <ol className="space-y-2">
-            {experiment.steps.map((step, index) => {
+            {displayExperiment.steps.map((step, index) => {
               const completed = completedIds.includes(step.id);
               const active = index === currentIndex && !completed;
               return (
@@ -421,23 +444,23 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
 
       <div className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 px-5 py-3">
-          <h2 className="font-extrabold text-white">طاولة المختبر</h2>
+          <h2 className="font-extrabold text-white">{t("lab.bench")}</h2>
           <div className="flex gap-2">
-            {hasBunsenBurner && (
+            {hasHeatSource && (
               <button
                 type="button"
                 onClick={() => setIsHeating((heating) => !heating)}
                 disabled={chemistryReaction?.gasType === "hydrogen"}
                 className="rounded-lg bg-orange-500/20 px-3 py-2 text-xs font-bold text-orange-200 hover:bg-orange-500/30 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label={isHeating ? "إيقاف مصدر الحرارة الافتراضي" : "تشغيل مصدر الحرارة الافتراضي"}
-                title={chemistryReaction?.gasType === "hydrogen" ? "لا يمكن التسخين مع تكون غاز الهيدروجين" : "مصدر حرارة افتراضي لأغراض المحاكاة"}
+                aria-label={isHeating ? t("lab.heatingOff") : t("lab.heatingOn")}
+                title={chemistryReaction?.gasType === "hydrogen" ? t("lab.heatingUnsafe") : t("lab.virtualHeatDescription")}
               >
-                {isHeating ? "♨️ إيقاف الحرارة" : "🔥 تسخين افتراضي"}
+                {isHeating ? t("lab.heatingStop") : t("lab.heatingStart")}
               </button>
             )}
-            <button type="button" onClick={undo} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">تراجع</button>
-            <button type="button" onClick={() => setFeedback(currentStep?.hint ?? "لا توجد تلميحات.")} className="rounded-lg bg-amber-500/20 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/30">تلميح</button>
-            <button type="button" onClick={reset} className="rounded-lg bg-rose-500/20 px-3 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/30">إعادة</button>
+            <button type="button" onClick={undo} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">{t("lab.undo")}</button>
+            <button type="button" onClick={() => updateFeedback(currentStep?.hint ?? t("lab.noHint"))} className="rounded-lg bg-amber-500/20 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/30">{t("lab.hint")}</button>
+            <button type="button" onClick={reset} className="rounded-lg bg-rose-500/20 px-3 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/30">{t("lab.reset")}</button>
           </div>
         </div>
 
@@ -452,7 +475,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
           )}
 
           <div className="absolute left-4 right-4 top-4 flex flex-wrap gap-2">
-            {experiment.tools.map((tool) => (
+            {displayExperiment.tools.map((tool) => (
               <DraggableShelfItem
                 key={tool.id}
                 id={tool.id}
@@ -470,9 +493,9 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
             ))}
           </div>
 
-          {experiment.materials.length > 0 && (
+          {displayExperiment.materials.length > 0 && (
             <div className="absolute left-4 right-4 top-[58px] flex flex-wrap gap-2">
-              {experiment.materials.map((material) => (
+              {displayExperiment.materials.map((material) => (
                 <DraggableShelfItem
                   key={material.id}
                   id={material.id}
@@ -488,7 +511,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
           )}
 
           <p className="absolute left-4 top-[104px] text-[10px] text-slate-400">
-            اسحب الأداة أو المادة إلى الطاولة، أو اخترها بالنقر.
+            {t("lab.dragToBench")}
           </p>
 
           <div className="absolute left-1/2 top-[132px] flex w-[min(90%,460px)] -translate-x-1/2 flex-col items-center">
@@ -501,6 +524,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
               isComplete={completedIds.length === experiment.steps.length}
               isActive={appliedActions.length > 0}
               focusToolId={currentStep?.condition.toolId}
+              language={language}
             />
             <div className="z-10 mt-1 rounded-lg bg-black/50 px-4 py-2 font-mono text-sm text-emerald-300">{meterDisplay}</div>
           </div>
@@ -515,24 +539,24 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
             />
           )}
 
-          <VirtualHand state={handState} />
+          <VirtualHand state={handState} language={language} />
 
           <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-slate-700 bg-slate-950/95 p-4">
             {currentStep ? (
               <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_100px_auto] md:items-end">
                 <div>
-                  <p className="text-xs font-bold text-sky-400">الخطوة الحالية</p>
+                  <p className="text-xs font-bold text-sky-400">{t("lab.currentStep")}</p>
                   <p className="mt-1 text-sm font-bold text-white">{currentStep.instruction}</p>
                 </div>
                 {currentStep.condition.materialId && (
                   <label className="text-xs font-bold text-slate-300">
-                    المادة
+                    {t("lab.material")}
                     <select
                       value={selectedMaterialId ?? ""}
                       onChange={(event) => chooseMaterial(event.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"
                     >
-                      {experiment.materials.map((material) => (
+                      {displayExperiment.materials.map((material) => (
                         <option key={material.id} value={material.id}>{material.nameAr}</option>
                       ))}
                     </select>
@@ -540,7 +564,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
                 )}
                 {currentStep.condition.quantity !== undefined && (
                   <label className="text-xs font-bold text-slate-300">
-                    الكمية {experiment.materials.find((material) => material.id === currentStep.condition.materialId)?.quantityUnit ?? ""}
+                    {t("lab.quantity")} {experiment.materials.find((material) => material.id === currentStep.condition.materialId)?.quantityUnit ?? ""}
                     <input
                       type="number"
                       min="0"
@@ -556,11 +580,11 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
                   onClick={() => executeAction(currentStep.condition.action)}
                   className="h-10 rounded-xl bg-sky-600 px-5 text-sm font-extrabold text-white hover:bg-sky-500"
                 >
-                  نفّذ الإجراء
+                  {t("lab.performAction")}
                 </button>
               </div>
             ) : (
-              <div className="text-center text-emerald-300">اكتملت التجربة بنجاح.</div>
+              <div className="text-center text-emerald-300">{t("lab.allStepsDone")}</div>
             )}
           </div>
         </LabWorkbenchDropZone>
@@ -569,10 +593,10 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
 
       <aside className="space-y-4">
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-extrabold">النتيجة الراجعة</h2>
+          <h2 className="font-extrabold">{t("lab.result")}</h2>
           <AnimatePresence mode="wait">
             <motion.p
-              key={feedback}
+              key={visibleFeedback}
               initial={{ opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               className={`mt-3 rounded-xl p-3 text-sm leading-6 ${
@@ -583,33 +607,33 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
                     : "bg-slate-50 text-slate-600"
               }`}
             >
-              {feedback}
+              {visibleFeedback}
             </motion.p>
           </AnimatePresence>
         </div>
 
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-extrabold">سجل المشاهدات</h2>
+          <h2 className="font-extrabold">{t("lab.observations")}</h2>
           <ol className="mt-3 max-h-72 space-y-2 overflow-auto text-sm text-slate-600">
             {observations.length ? observations.map((item, index) => (
               <li key={`${item.time}-${index}`} className="rounded-xl border border-slate-100 p-3">
-                <span className="ml-2 text-xs text-slate-400">{item.time}</span>{item.text}
+                <span className="ml-2 text-xs text-slate-400">{item.time}</span>{language === "en" ? item.textEn || item.text : item.text}
               </li>
-            )) : <li className="rounded-xl bg-slate-50 p-3">لا توجد مشاهدات بعد.</li>}
+            )) : <li className="rounded-xl bg-slate-50 p-3">{t("lab.noObservation")}</li>}
           </ol>
         </div>
 
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-extrabold">النتيجة والاستنتاج</h2>
+          <h2 className="font-extrabold">{t("report.conclusion")}</h2>
           {completedIds.length === experiment.steps.length ? (
             <>
-              <p className="mt-3 text-sm leading-7 text-slate-600">{experiment.outcome.conclusion}</p>
+              <p className="mt-3 text-sm leading-7 text-slate-600">{displayExperiment.outcome.conclusion}</p>
               <Link href={`/report/${experiment.id}`} className="mt-4 block rounded-xl bg-sky-600 px-4 py-3 text-center text-sm font-extrabold text-white">
-                إنشاء التقرير
+                {t("lab.createReport")}
               </Link>
             </>
           ) : (
-            <p className="mt-3 text-sm text-slate-500">ستظهر النتيجة بعد إكمال الخطوات.</p>
+            <p className="mt-3 text-sm text-slate-500">{t("lab.resultAfterSteps")}</p>
           )}
         </div>
       </aside>

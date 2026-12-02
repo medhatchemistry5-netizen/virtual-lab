@@ -1,4 +1,5 @@
 import type { Experiment, Step } from "@/types/experiment";
+import type { Language } from "@/lib/i18n";
 
 export interface LabAction {
   toolId: string;
@@ -15,7 +16,7 @@ export interface StepResult {
   visualEffect: Step["visualEffect"];
 }
 
-export function evaluateAction(step: Step, action: LabAction): StepResult {
+export function evaluateAction(step: Step, action: LabAction, language: Language = "ar"): StepResult {
   const condition = step.condition;
   const toolMatches = condition.toolId === action.toolId;
   const actionMatches = condition.action === action.action;
@@ -34,15 +35,15 @@ export function evaluateAction(step: Step, action: LabAction): StepResult {
   if (toolMatches && actionMatches && materialMatches && quantityMatches && temperatureMatches) {
     return {
       correct: true,
-      message: "أحسنت، نفذت الخطوة بشكل صحيح.",
+      message: language === "en" ? "Great work! You completed the step correctly." : "أحسنت، نفذت الخطوة بشكل صحيح.",
       visualEffect: step.visualEffect,
     };
   }
 
   return {
     correct: false,
-    message: step.hint,
-    safetyWarning: step.safetyWarning,
+    message: language === "en" ? step.hintEn || step.hint : step.hint,
+    safetyWarning: language === "en" ? step.safetyWarningEn || step.safetyWarning : step.safetyWarning,
     visualEffect: "none",
   };
 }

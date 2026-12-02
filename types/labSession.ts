@@ -1,5 +1,6 @@
 export interface TimedObservation {
   text: string;
+  textEn?: string;
   time: string;
   stepId: string;
 }
