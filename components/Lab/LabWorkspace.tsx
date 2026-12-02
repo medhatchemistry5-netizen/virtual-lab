@@ -10,19 +10,16 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import type { Experiment, StepAction } from "@/types/experiment";
 import { evaluateAction, type LabAction } from "@/engine/stepEngine";
 import { evaluateReaction } from "@/engine/interactionEngine";
 import { ChemistryEffectsCanvas } from "@/components/Lab/ChemistryEffectsCanvas";
 import { DraggableShelfItem } from "@/components/Lab/DraggableShelfItem";
-
-interface Observation {
-  text: string;
-  time: string;
-  stepId: string;
-}
+import { parseLabSession, readLabSessionSnapshot, updateLabSession } from "@/lib/storage/labSessionRepository";
+import { subscribeToBrowserSnapshot } from "@/lib/storage/browserStore";
+import type { LabSession, TimedObservation } from "@/types/labSession";
 
 function LabWorkbenchDropZone({ children }: { children: ReactNode }) {
   const { isOver, setNodeRef } = useDroppable({ id: "lab-workbench" });
@@ -39,14 +36,23 @@ function LabWorkbenchDropZone({ children }: { children: ReactNode }) {
 }
 
 export function LabWorkspace({ experiment }: { experiment: Experiment }) {
-  const [completedIds, setCompletedIds] = useState<string[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const sessionSnapshot = useSyncExternalStore(
+    (callback) => subscribeToBrowserSnapshot(
+      `virtual-lab.session.${experiment.id}`,
+      callback,
+    ),
+    () => readLabSessionSnapshot(experiment.id),
+    () => "",
+  );
+  const labSession = parseLabSession(sessionSnapshot);
+  const completedIds = labSession?.completedStepIds ?? [];
+  const observations = labSession?.observations ?? [];
+  const currentIndex = completedIds.length;
   const [toolSelectionByStep, setToolSelectionByStep] = useState<Record<string, string>>({});
   const [materialSelectionByStep, setMaterialSelectionByStep] = useState<Record<string, string>>({});
   const [quantityByStep, setQuantityByStep] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState("اختر الأداة والمادة المطلوبة، ثم نفّذ الإجراء.");
   const [feedbackType, setFeedbackType] = useState<"neutral" | "success" | "error">("neutral");
-  const [observations, setObservations] = useState<Observation[]>([]);
   const [handState, setHandState] = useState<"waiting" | "arriving" | "holding" | "pouring" | "placing">("waiting");
   const [appliedActions, setAppliedActions] = useState<Array<{ stepId: string; action: LabAction }>>([]);
   const [isHeating, setIsHeating] = useState(false);
@@ -129,6 +135,29 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
     setQuantityByStep((values) => ({ ...values, [currentStep.id]: value }));
   }
 
+  function buildSession(previous?: LabSession, updatedAt = new Date().toISOString()): LabSession {
+    return {
+      experimentId: experiment.id,
+      studentOrGroupName: previous?.studentOrGroupName ?? "",
+      groupMembers: previous?.groupMembers ?? [],
+      grade: previous?.grade ?? experiment.grade,
+      startedAt: previous?.startedAt ?? updatedAt,
+      updatedAt,
+      completedStepIds: previous?.completedStepIds ?? [],
+      observations: previous?.observations ?? [],
+    };
+  }
+
+  function updateParticipants(studentOrGroupName: string, groupMembers: string[]) {
+    const updatedAt = new Date().toISOString();
+    updateLabSession(experiment.id, (previous) => ({
+      ...buildSession(previous, updatedAt),
+      studentOrGroupName,
+      groupMembers,
+      updatedAt,
+    }));
+  }
+
   function handleDragEnd(event: DragEndEvent) {
     if (event.over?.id !== "lab-workbench") return;
     const kind = event.active.data.current?.kind;
@@ -144,6 +173,11 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
 
   function executeAction(action: StepAction) {
     if (!currentStep) return;
+    if (!labSession?.studentOrGroupName.trim()) {
+      setFeedback("أدخل اسم الطالب أو المجموعة قبل بدء التجربة.");
+      setFeedbackType("error");
+      return;
+    }
 
     const parsedQuantity = Number(quantity);
     const actionPayload: LabAction = {
@@ -156,7 +190,6 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
 
     if (result.correct) {
       const now = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-      setCompletedIds((ids) => [...ids, currentStep.id]);
       const nextAppliedActions = [...appliedActions, { stepId: currentStep.id, action: actionPayload }];
       setAppliedActions(nextAppliedActions);
       const nextReaction = evaluateReaction(nextAppliedActions.map((entry) => entry.action));
@@ -176,13 +209,22 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
       const hasChemicalReaction =
         attemptedMixture &&
         !nextReaction.observation.startsWith("لا يحدث");
-      setObservations((items) => [
-        ...items,
+      const newObservations: TimedObservation[] = [
         { text: `تمت خطوة "${currentStep.title}" بنجاح.`, time: now, stepId: currentStep.id },
         ...(attemptedMixture
           ? [{ text: nextReaction.observation, time: now, stepId: currentStep.id }]
           : []),
-      ]);
+      ];
+      const updatedAt = new Date().toISOString();
+      updateLabSession(experiment.id, (previous) => {
+        const session = buildSession(previous, updatedAt);
+        return {
+          ...session,
+          updatedAt,
+          completedStepIds: [...session.completedStepIds, currentStep.id],
+          observations: [...session.observations, ...newObservations],
+        };
+      });
       setFeedback(
         attemptedMixture
           ? nextReaction.observation
@@ -197,7 +239,6 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
       if (nextReaction.gasType === "hydrogen") setIsHeating(false);
       if (action === "heat") setIsHeating(true);
       window.setTimeout(() => setHandState("waiting"), 1200);
-      setCurrentIndex((index) => index + 1);
     } else {
       setFeedback(result.safetyWarning ? `${result.safetyWarning} ${result.message}` : result.message);
       setFeedbackType("error");
@@ -209,24 +250,36 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
   function undo() {
     if (!completedIds.length) return;
     const removedId = completedIds[completedIds.length - 1];
-    setCompletedIds((ids) => ids.filter((id) => id !== removedId));
     const removedIndex = experiment.steps.findIndex((step) => step.id === removedId);
-    if (removedIndex >= 0) setCurrentIndex(removedIndex);
     setAppliedActions((actions) => actions.filter((entry) => entry.stepId !== removedId));
-    setObservations((items) => items.filter((item) => item.stepId !== removedId));
+    const updatedAt = new Date().toISOString();
+    updateLabSession(experiment.id, (previous) => {
+      const session = buildSession(previous, updatedAt);
+      return {
+        ...session,
+        updatedAt,
+        completedStepIds: session.completedStepIds.filter((id) => id !== removedId),
+        observations: session.observations.filter((item) => item.stepId !== removedId),
+      };
+    });
     if (experiment.steps[removedIndex]?.action === "heat") setIsHeating(false);
     setFeedback("تم التراجع عن آخر خطوة.");
     setFeedbackType("neutral");
   }
 
   function reset() {
-    setCompletedIds([]);
     setAppliedActions([]);
     setToolSelectionByStep({});
     setMaterialSelectionByStep({});
     setQuantityByStep({});
-    setCurrentIndex(0);
-    setObservations([]);
+    const updatedAt = new Date().toISOString();
+    updateLabSession(experiment.id, (previous) => ({
+      ...buildSession(previous, updatedAt),
+      startedAt: updatedAt,
+      updatedAt,
+      completedStepIds: [],
+      observations: [],
+    }));
     setIsHeating(false);
     setReactionFlash(false);
     setFeedback("تمت إعادة التجربة إلى البداية.");
@@ -236,6 +289,33 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
   return (
     <section className="grid gap-4 xl:grid-cols-[290px_minmax(0,1fr)_280px]">
       <aside className="space-y-4">
+        <div className="rounded-3xl border border-sky-200 bg-sky-50 p-5 shadow-sm">
+          <h2 className="font-extrabold text-slate-950">بيانات الطالب أو المجموعة</h2>
+          <label className="mt-3 block text-xs font-bold text-slate-600">
+            اسم الطالب أو المجموعة <span className="text-rose-600">*</span>
+            <input
+              value={labSession?.studentOrGroupName ?? ""}
+              maxLength={120}
+              onChange={(event) => updateParticipants(event.target.value, labSession?.groupMembers ?? [])}
+              placeholder="مثال: أحمد محمد أو فريق الابتكار"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100"
+            />
+          </label>
+          <label className="mt-3 block text-xs font-bold text-slate-600">
+            أسماء أعضاء المجموعة (اختياري)
+            <input
+              value={labSession?.groupMembers.join("، ") ?? ""}
+              maxLength={500}
+              onChange={(event) => updateParticipants(
+                labSession?.studentOrGroupName ?? "",
+                event.target.value.split(/[،,]/).map((name) => name.trim()).filter(Boolean),
+              )}
+              placeholder="افصل الأسماء بفواصل"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100"
+            />
+          </label>
+        </div>
+
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-xs font-extrabold text-sky-600">الهدف العلمي</p>
           <h1 className="mt-2 text-xl font-extrabold text-slate-950">{experiment.title}</h1>

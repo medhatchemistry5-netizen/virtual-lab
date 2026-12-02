@@ -1,36 +1,60 @@
 import { seedExperiments } from "@/data/seedExperiments";
-import type { ExperimentSummary } from "@/types/experiment";
+import { readBrowserSnapshot, writeBrowserSnapshot } from "@/lib/storage/browserStore";
+import { experimentSchema } from "@/lib/validation/experimentSchema";
+import type { Experiment } from "@/types/experiment";
 
 export interface ExperimentRepository {
-  list(): Promise<ExperimentSummary[]>;
-  getById(id: string): Promise<ExperimentSummary | undefined>;
-  save(experiments: ExperimentSummary[]): Promise<void>;
+  list(): Promise<Experiment[]>;
+  getById(id: string): Promise<Experiment | undefined>;
+  save(experiments: Experiment[]): Promise<void>;
 }
 
-const STORAGE_KEY = "virtual-lab.experiments";
+export const EXPERIMENTS_STORAGE_KEY = "virtual-lab.experiments";
+
+export function readExperimentSnapshot() {
+  return readBrowserSnapshot(EXPERIMENTS_STORAGE_KEY);
+}
+
+export function parseExperimentSnapshot(snapshot: string) {
+  if (!snapshot) return { experiments: seedExperiments, error: undefined };
+
+  let value: unknown;
+  try {
+    value = JSON.parse(snapshot);
+  } catch {
+    return {
+      experiments: seedExperiments,
+      error: "بيانات التجارب المحفوظة تالفة. صدّر نسخة احتياطية قبل استبدالها.",
+    };
+  }
+  const parsed = experimentSchema.array().safeParse(value);
+  if (!parsed.success) {
+    return {
+      experiments: seedExperiments,
+      error: "تنسيق التجارب المحفوظة غير صالح؛ لم يتم تحميلها.",
+    };
+  }
+  return { experiments: parsed.data, error: undefined };
+}
 
 export class LocalStorageExperimentRepository implements ExperimentRepository {
-  async list(): Promise<ExperimentSummary[]> {
+  async list() {
     if (typeof window === "undefined") return seedExperiments;
 
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (!stored) return seedExperiments;
-
-    try {
-      return JSON.parse(stored) as ExperimentSummary[];
-    } catch {
-      return seedExperiments;
-    }
+    const result = parseExperimentSnapshot(readExperimentSnapshot());
+    if (result.error) throw new Error(result.error);
+    return result.experiments;
   }
 
-  async getById(id: string): Promise<ExperimentSummary | undefined> {
+  async getById(id: string) {
     const experiments = await this.list();
     return experiments.find((experiment) => experiment.id === id);
   }
 
-  async save(experiments: ExperimentSummary[]): Promise<void> {
+  async save(experiments: Experiment[]) {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(experiments));
+    const validated = experimentSchema.array().parse(experiments);
+    writeBrowserSnapshot(EXPERIMENTS_STORAGE_KEY, JSON.stringify(validated));
   }
 }
 

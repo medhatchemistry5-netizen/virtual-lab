@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import type { ExperimentSummary, Subject } from "@/types/experiment";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import type { Experiment, Subject } from "@/types/experiment";
+import { parseExperimentSnapshot, readExperimentSnapshot, EXPERIMENTS_STORAGE_KEY } from "@/lib/storage/experimentRepository";
+import { subscribeToBrowserSnapshot } from "@/lib/storage/browserStore";
 
 const subjectLabels: Record<Subject, { label: string; icon: string; className: string }> = {
   chemistry: { label: "الكيمياء", icon: "🧪", className: "bg-sky-50 text-sky-700" },
@@ -10,9 +12,19 @@ const subjectLabels: Record<Subject, { label: string; icon: string; className: s
   biology: { label: "الأحياء", icon: "🔬", className: "bg-emerald-50 text-emerald-700" },
 };
 
-export function ExperimentLibrary({ experiments }: { experiments: ExperimentSummary[] }) {
+export function ExperimentLibrary({ experiments: initialExperiments }: { experiments: Experiment[] }) {
   const [subject, setSubject] = useState<Subject | "all">("all");
   const [query, setQuery] = useState("");
+  const experimentSnapshot = useSyncExternalStore(
+    (callback) => subscribeToBrowserSnapshot(EXPERIMENTS_STORAGE_KEY, callback),
+    readExperimentSnapshot,
+    () => "",
+  );
+  const storedExperiments = useMemo(
+    () => parseExperimentSnapshot(experimentSnapshot),
+    [experimentSnapshot],
+  );
+  const experiments = experimentSnapshot ? storedExperiments.experiments : initialExperiments;
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -28,6 +40,11 @@ export function ExperimentLibrary({ experiments }: { experiments: ExperimentSumm
 
   return (
     <div className="space-y-6">
+      {storedExperiments.error && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          {storedExperiments.error}
+        </p>
+      )}
       <div className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row md:items-center md:justify-between">
         <div>
           <p className="mb-1 text-xs font-bold text-sky-600">المكتبة العلمية</p>

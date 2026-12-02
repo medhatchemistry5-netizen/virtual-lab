@@ -16,5 +16,6 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
 
 async function ReportPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <ReportPageClient id={id} />;
+  const experiment = seedExperiments.find((item) => item.id === id);
+  return <ReportPageClient id={id} initialExperiment={experiment} />;
 }

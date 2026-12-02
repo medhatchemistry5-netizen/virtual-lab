@@ -22,7 +22,25 @@ button, a, input {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+
   .no-print {
     display: none !important;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  .report-sheet {
+    color: #0f172a !important;
+    break-inside: avoid;
+  }
+
+  tr, section {
+    break-inside: avoid;
   }
 }
