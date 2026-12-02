@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>المختبر الافتراضي التفاعلي للعلوم</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #eef3f8;
+    }
+
+    /* حركة اليد الافتراضية عند إضافة مادة أو تشغيل أداة */
+    @keyframes handPourLeft {
+      0% { transform: translate(0, 0) rotate(0deg); opacity: 0.95; }
+      45% { transform: translate(34px, 38px) rotate(-26deg); opacity: 1; }
+      75% { transform: translate(34px, 38px) rotate(-26deg); opacity: 1; }
+      100% { transform: translate(0, 0) rotate(0deg); opacity: 0.9; }
+    }
+
+    @keyframes handActRight {
+      0% { transform: translate(0, 0) rotate(0deg); opacity: 0.95; }
+      45% { transform: translate(-34px, 36px) rotate(22deg); opacity: 1; }
+      75% { transform: translate(-34px, 36px) rotate(22deg); opacity: 1; }
+      100% { transform: translate(0, 0) rotate(0deg); opacity: 0.9; }
+    }
+
+    .animate-hand-left {
+      animation: handPourLeft 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .animate-hand-right {
+      animation: handActRight 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* تصاعد الفقاعات */
+    @keyframes bubbleUp {
+      0% { transform: translateY(0) scale(0.8); opacity: 0.9; }
+      100% { transform: translateY(-115px) scale(1.25); opacity: 0; }
+    }
+
+    .bubble {
+      position: absolute;
+      bottom: 8px;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 50%;
+      animation: bubbleUp 1.7s infinite ease-in;
+    }
+
+    .liquid-transition {
+      transition: background-color 0.9s ease, height 0.75s ease;
+    }
+
+    /* سطح الطاولة المختبرية */
+    .lab-bench-surface {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border-top: 4px solid #64748b;
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #printable-report, #printable-report * { visibility: visible; }
+      #printable-report {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white !important;
+        box-shadow: none !important;
+        border: 2px solid #1e293b !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- الشريط العلوي -->
+  <header class="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-40 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="showView('home')">
+        <div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-2xl">
+          ⚗️
+        </div>
+        <div>
+          <h1 id="header-school-name" class="text-lg md:text-xl font-extrabold text-sky-300">مدرسة المستقبل الثانوية</h1>
+          <p class="text-xs text-slate-400">المختبر الافتراضي التفاعلي للعلوم • كيمياء • فيزياء • أحياء</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="showView('home')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold transition">
+          التجارب
+        </button>
+        <button onclick="openAdminAuth()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold transition flex items-center gap-1.5">
+          <span>⚙️</span> لوحة المعلم
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- المحتوى الرئيسي -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- 1. الصفحة الرئيسية -->
+    <section id="view-home" class="space-y-6">
+      <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold mb-2">
+            محاكاة معملية تفاعلية
+          </span>
+          <h2 class="text-2xl font-extrabold text-slate-900">اختر التجربة وابدأ العمل على الطاولة</h2>
+          <p class="text-slate-600 text-sm mt-1">تتحرك اليدان الافتراضيتان لإضافة المواد وتشغيل الأدوات وتسجيل النتائج تلقائياً في تقرير الطالب.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button onclick="filterSubject('all')" class="filter-btn active px-4 py-2 rounded-xl text-sm font-bold bg-slate-900 text-white ring-2 ring-slate-900" data-sub="all">الكل</button>
+          <button onclick="filterSubject('chemistry')" class="filter-btn px-4 py-2 rounded-xl text-sm font-bold bg-blue-50 text-blue-800 hover:bg-blue-100" data-sub="chemistry">🧪 الكيمياء</button>
+          <button onclick="filterSubject('physics')" class="filter-btn px-4 py-2 rounded-xl text-sm font-bold bg-amber-50 text-amber-800 hover:bg-amber-100" data-sub="physics">⚡ الفيزياء</button>
+          <button onclick="filterSubject('biology')" class="filter-btn px-4 py-2 rounded-xl text-sm font-bold bg-emerald-50 text-emerald-800 hover:bg-emerald-100" data-sub="biology">🔬 الأحياء</button>
+        </div>
+      </div>
+
+      <div id="experiments-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </section>
+
+    <!-- 2. شاشة المختبر التفاعلي -->
+    <section id="view-lab" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center gap-3">
+          <button onclick="showView('home')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-bold">→ عودة</button>
+          <div>
+            <span id="lab-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full"></span>
+            <h2 id="lab-title" class="text-xl font-extrabold text-slate-900 mt-0.5"></h2>
+          </div>
+        </div>
+        <button onclick="resetLabWorkspace()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-sm font-bold border border-rose-200">
+          🔄 إعادة ضبط الطاولة
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- اليمين: الهدف والخطوات -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-extrabold text-base text-slate-900 mb-2">🎯 الهدف من التجربة</h3>
+            <p id="lab-goal" class="text-sm text-slate-700 leading-relaxed"></p>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-extrabold text-base text-slate-900 mb-3">📋 خطوات العمل</h3>
+            <ul id="lab-steps" class="space-y-2.5 text-sm"></ul>
+          </div>
+        </div>
+
+        <!-- الوسط: طاولة المختبر واليدان الافتراضيتان -->
+        <div class="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-extrabold text-base text-slate-900">🔬 طاولة المختبر التفاعلية</h3>
+              <span class="bg-slate-900 text-emerald-400 font-mono text-xs px-2.5 py-1 rounded-lg">
+                <span id="lab-sensor">مستقر</span>
+              </span>
+            </div>
+
+            <!-- شريط الحالة -->
+            <div id="lab-status-banner" class="mb-3 bg-sky-50 text-sky-900 border border-sky-200 text-xs font-semibold p-2.5 rounded-xl text-center">
+              اضغط على الأداة الأولى لتبدأ اليد الافتراضية بإضافتها...
+            </div>
+
+            <!-- غرفة الطاولة واليدين -->
+            <div class="relative bg-gradient-to-b from-slate-100 to-slate-200 rounded-2xl pt-4 overflow-hidden border border-slate-300 min-h-80 flex flex-col justify-between">
+
+              <!-- اليد اليسرى الافتراضية -->
+              <div id="virtual-hand-left" class="absolute top-3 left-3 z-20 pointer-events-none select-none flex flex-col items-center transition-opacity">
+                <div class="w-12 h-12 rounded-2xl bg-white shadow-md border border-slate-300 flex items-center justify-center text-2xl">
+                  🧤
+                </div>
+                <span id="hand-left-tag" class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/80 text-white text-[10px] font-bold hidden">
+                  إضافة
+                </span>
+              </div>
+
+              <!-- اليد اليمنى الافتراضية -->
+              <div id="virtual-hand-right" class="absolute top-3 right-3 z-20 pointer-events-none select-none flex flex-col items-center transition-opacity">
+                <div class="w-12 h-12 rounded-2xl bg-white shadow-md border border-slate-300 flex items-center justify-center text-2xl">
+                  🧤
+                </div>
+                <span id="hand-right-tag" class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/80 text-white text-[10px] font-bold hidden">
+                  تشغيل
+                </span>
+              </div>
+
+              <!-- منطقة الأدوات والمحاكاة فوق الطاولة -->
+              <div class="flex-1 flex items-center justify-center px-4 pt-10 pb-3 z-10">
+
+                <!-- 1. مشهد الكيمياء: كأس زجاجي -->
+                <div id="scene-chemistry" class="hidden flex-col items-center justify-end">
+                  <div class="relative w-32 h-36 border-x-4 border-b-4 border-sky-600/80 rounded-b-3xl bg-white/75 backdrop-blur-xs flex items-end overflow-hidden shadow-sm">
+                    <div id="beaker-liquid" class="w-full liquid-transition relative" style="height: 0%; background-color: rgba(56, 189, 248, 0.45);">
+                      <div id="bubbles-container" class="hidden">
+                        <div class="bubble w-2 h-2 left-4" style="animation-delay: 0s;"></div>
+                        <div class="bubble w-3 h-3 left-11" style="animation-delay: 0.35s;"></div>
+                        <div class="bubble w-2 h-2 left-18" style="animation-delay: 0.7s;"></div>
+                        <div class="bubble w-2.5 h-2.5 left-24" style="animation-delay: 1.05s;"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 2. مشهد الفيزياء: دائرة كهربائية على الطاولة -->
+                <div id="scene-physics" class="hidden flex-col items-center justify-center w-full">
+                  <div id="circuit-box" class="w-full max-w-xs border-2 border-dashed border-slate-400 rounded-2xl p-3.5 bg-white/90 transition-all duration-500 shadow-sm">
+                    <div class="flex items-center justify-between gap-2 text-xs text-slate-800">
+                      <div id="comp-battery" class="flex flex-col items-center p-2 rounded-xl bg-slate-100 border border-slate-300 opacity-45 transition">
+                        <span class="text-xl">🔋</span>
+                        <span class="text-[10px] mt-1 font-bold">بطارية</span>
+                      </div>
+                      <div id="wire-1" class="h-1.5 flex-1 bg-slate-300 rounded transition-all duration-500"></div>
+                      <div id="comp-resistor" class="flex flex-col items-center p-2 rounded-xl bg-slate-100 border border-slate-300 opacity-45 transition">
+                        <span class="text-xl">〰️</span>
+                        <span class="text-[10px] mt-1 font-bold">مقاومة</span>
+                      </div>
+                      <div id="wire-2" class="h-1.5 flex-1 bg-slate-300 rounded transition-all duration-500"></div>
+                      <div id="comp-meter" class="flex flex-col items-center p-2 rounded-xl bg-slate-100 border border-slate-300 opacity-45 transition">
+                        <span class="text-xl">⚡</span>
+                        <span class="text-[10px] mt-1 font-bold">القياس</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 3. مشهد الأحياء: شريحة فحص وعدسة مجهر -->
+                <div id="scene-biology" class="hidden flex-col items-center justify-center">
+                  <div id="bio-lens" class="w-32 h-32 rounded-full border-4 border-emerald-600/70 bg-white/90 flex items-center justify-center transition-all duration-700 shadow-sm">
+                    <div id="bio-sample" class="w-20 h-20 rounded-2xl bg-emerald-200/70 border border-emerald-400 flex items-center justify-center text-3xl transition-all duration-700">
+                      🌿
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- سطح الطاولة المختبرية -->
+              <div class="lab-bench-surface h-12 w-full flex items-center justify-between px-4 text-[11px] font-bold text-slate-200">
+                <span>طاولة المختبر المدرسية</span>
+                <span class="text-sky-300">منطقة آمنة</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- أزرار المواد والأدوات -->
+          <div class="mt-4">
+            <p class="text-xs font-bold text-slate-700 mb-2">أدوات ومواد التجربة (اضغط للتنفيذ):</p>
+            <div id="lab-tools-buttons" class="grid grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- اليسار: تقرير المختبر -->
+        <div class="lg:col-span-4 space-y-4">
+          <div id="printable-report" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <div class="border-b pb-3 text-center">
+              <p id="report-school-name" class="font-extrabold text-base text-slate-900">مدرسة المستقبل الثانوية</p>
+              <p class="text-xs text-slate-500 font-bold">تقرير مختبر العلوم الافتراضي</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">اسم الطالب:</label>
+                <input type="text" id="student-name" placeholder="اكتب اسم الطالب..." class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 bg-slate-50 focus:bg-white focus:outline-sky-600" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">الصف / الشعبة:</label>
+                <input type="text" id="student-grade" placeholder="مثال: 11 متقدم" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 bg-slate-50 focus:bg-white focus:outline-sky-600" />
+              </div>
+              <div class="col-span-2">
+                <label class="block font-bold text-slate-600 mb-1">معلم المادة:</label>
+                <input type="text" id="teacher-name" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 bg-slate-50 font-semibold text-slate-800" />
+              </div>
+            </div>
+
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-2">
+              <p class="font-bold text-slate-800">التجربة: <span id="report-exp-title" class="text-sky-700"></span></p>
+              <div>
+                <p class="font-bold text-slate-800 mb-1">المشاهدات المسجلة:</p>
+                <ul id="report-observations" class="list-disc pr-4 text-slate-600 space-y-1">
+                  <li>لم يتم تسجيل خطوات بعد.</li>
+                </ul>
+              </div>
+              <div class="pt-2 border-t border-slate-200">
+                <p class="font-bold text-emerald-800">الاستنتاج والنتيجة النهائية:</p>
+                <p id="report-conclusion" class="text-slate-700 mt-0.5 font-semibold">أكمل خطوات التجربة لظهور النتيجة العلمية.</p>
+              </div>
+            </div>
+
+            <button onclick="window.print()" class="no-print w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition flex items-center justify-center gap-2">
+              🖨️ طباعة / حفظ التقرير PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. لوحة تحكم المعلم -->
+    <section id="view-admin" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-extrabold text-slate-900">⚙️ لوحة تحكم المعلم</h2>
+          <p class="text-sm text-slate-600">تعديل اسم المدرسة، وإضافة وتعديل وحذف التجارب التفاعلية.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportData()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">⬇️ تصدير نسخة احتياطية</button>
+          <label class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">
+            ⬆️ استيراد ملف تجارب
+            <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- إعدادات المدرسة والمعلم -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <h3 class="font-extrabold text-lg text-slate-900 mb-4">🏫 إعدادات المدرسة</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم المدرسة:</label>
+            <input type="text" id="setting-school-name" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم المعلم الافتراضي:</label>
+            <input type="text" id="setting-teacher-name" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">كلمة مرور لوحة التحكم:</label>
+            <input type="text" id="setting-admin-pass" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <button onclick="saveSettings()" class="mt-4 px-6 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-sm">
+          💾 حفظ الإعدادات
+        </button>
+      </div>
+
+      <!-- نموذج إضافة / تعديل تجربة -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <h3 id="form-mode-title" class="font-extrabold text-lg text-slate-900 mb-4">➕ إضافة تجربة علمية جديدة</h3>
+        <input type="hidden" id="edit-exp-id" />
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">عنوان التجربة:</label>
+            <input type="text" id="exp-title" placeholder="مثال: معايرة حمض وقاعدة" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">المادة العلمية:</label>
+            <select id="exp-subject" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+              <option value="chemistry">الكيمياء (كأس ومحاليل)</option>
+              <option value="physics">الفيزياء (دائرة كهربائية)</option>
+              <option value="biology">الأحياء (عينة ومجهر)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الصف الدراسي:</label>
+            <input type="text" id="exp-grade" placeholder="مثال: الصف الحادي عشر" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">الهدف من التجربة:</label>
+            <input type="text" id="exp-goal" placeholder="اكتب الهدف التعليمي..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">الأدوات والمواد التفاعلية (افصل بينها بفاصلة):</label>
+            <input type="text" id="exp-tools" placeholder="مثال: حمض الهيدروكلوريك, كاشف الفينولفثالين, هيدروكسيد الصوديوم" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">خطوات التجربة (كل خطوة في سطر جديد):</label>
+            <textarea id="exp-steps" rows="3" placeholder="أضف المادة الأولى&#10;أضف الكاشف&#10;أضف المادة الثانية وراقب النتيجة" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">لون المحلول / العينة عند الاكتمال:</label>
+            <select id="exp-color" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+              <option value="#ec4899">وردي</option>
+              <option value="#3b82f6">أزرق</option>
+              <option value="#10b981">أخضر</option>
+              <option value="#f59e0b">برتقالي / ذهبي</option>
+              <option value="#ef4444">أحمر</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">فقاعات الغاز (للكيمياء):</label>
+            <select id="exp-bubbles" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+              <option value="true">نعم</option>
+              <option value="false">لا</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">قراءة المؤشر النهائية:</label>
+            <input type="text" id="exp-sensor" placeholder="مثال: pH = 7.0 أو V = 6V | I = 0.6A" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">النتيجة العلمية النهائية:</label>
+            <input type="text" id="exp-result" placeholder="اكتب النتيجة العلمية للتقرير..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div class="mt-4 flex gap-2">
+          <button onclick="saveExperiment()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
+            ✅ حفظ التجربة
+          </button>
+          <button onclick="clearExpForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+            مسح الحقول
+          </button>
+        </div>
+      </div>
+
+      <!-- قائمة التجارب المسجلة -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <h3 class="font-extrabold text-lg text-slate-900 mb-4">📚 التجارب المسجلة</h3>
+        <div id="admin-experiments-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- نافذة كلمة مرور المعلم -->
+  <div id="auth-modal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4 border border-slate-200">
+      <h3 class="text-lg font-extrabold text-slate-900">🔐 دخول لوحة المعلم</h3>
+      <p class="text-xs text-slate-500">كلمة المرور الافتراضية: 1234</p>
+      <input type="password" id="admin-pass-input" placeholder="كلمة المرور..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" onkeydown="if(event.key==='Enter') verifyAdmin()" />
+      <div class="flex justify-end gap-2">
+        <button onclick="document.getElementById('auth-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 text-sm font-bold">إلغاء</button>
+        <button onclick="verifyAdmin()" class="px-4 py-2 rounded-xl bg-sky-700 text-white text-sm font-bold">دخول</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaultSettings = {
+      schoolName: "مدرسة المستقبل الثانوية",
+      teacherName: "أ. محمد مدحت",
+      adminPass: "1234"
+    };
+
+    const defaultExperiments = [
+      {
+        id: 1,
+        title: "معايرة حمض قوي مع قاعدة قوية",
+        subject: "chemistry",
+        grade: "الصف الثاني عشر",
+        goal: "تحديد نقطة التعادل بين حمض الهيدروكلوريك (HCl) وهيدروكسيد الصوديوم (NaOH) باستخدام كاشف الفينولفثالين.",
+        tools: ["حمض الهيدروكلوريك HCl", "كاشف الفينولفثالين", "هيدروكسيد الصوديوم NaOH"],
+        steps: [
+          "تضيف اليد الافتراضية حمض الهيدروكلوريك إلى الكأس على الطاولة.",
+          "تضيف اليد قطرات من كاشف الفينولفثالين.",
+          "تضيف اليد هيدروكسيد الصوديوم حتى الوصول لنقطة التعادل."
+        ],
+        finalColor: "#ec4899",
+        hasBubbles: false,
+        finalSensor: "pH = 7.0",
+        result: "تفاعل الحمض مع القاعدة وتكون ملح كلوريد الصوديوم والماء، وظهر اللون الوردي الدال على التعادل."
+      },
+      {
+        id: 2,
+        title: "تحقيق قانون أوم في الدوائر الكهربائية",
+        subject: "physics",
+        grade: "الصف الحادي عشر",
+        goal: "دراسة العلاقة بين فرق الجهد الكهربائي وشدة التيار في دائرة تحتوي على مقاومة ثابتة.",
+        tools: ["بطارية 6V", "مقاومة ثابتة 10 أوم", "أميتر وفولتميتر"],
+        steps: [
+          "تثبّت اليد البطارية على الطاولة.",
+          "تصل اليد المقاومة الثابتة (10 أوم) بالدائرة.",
+          "تفعّل اليد أجهزة القياس لقراءة الجهد والتيار."
+        ],
+        finalColor: "#f59e0b",
+        hasBubbles: false,
+        finalSensor: "V = 6V | I = 0.6A",
+        result: "تتناسب شدة التيار طردياً مع فرق الجهد الكهربائي عند ثبوت المقاومة (10 أوم)."
+      },
+      {
+        id: 3,
+        title: "الكشف عن النشا في الأوراق النباتية",
+        subject: "biology",
+        grade: "الصف العاشر",
+        goal: "إثبات وجود النشا في ورقة نباتية باستخدام محلول اليود.",
+        tools: ["شريحة ورقة نبات", "كحول إيثيلي", "محلول اليود"],
+        steps: [
+          "تضع اليد شريحة الورقة النباتية تحت العدسة.",
+          "تضيف اليد الكحول الإيثيلي لإزالة الكلوروفيل.",
+          "تضيف اليد محلول اليود لملاحظة تغير اللون."
+        ],
+        finalColor: "#1e3a8a",
+        hasBubbles: false,
+        finalSensor: "أزرق داكن (+)",
+        result: "تحول لون العينة إلى الأزرق الداكن يثبت وجود النشا في الورقة النباتية."
+      }
+    ];
+
+    let appSettings = JSON.parse(localStorage.getItem("vlab_settings")) || defaultSettings;
+    let experiments = JSON.parse(localStorage.getItem("vlab_experiments")) || defaultExperiments;
+    let currentFilter = "all";
+    let activeExp = null;
+    let completedStepsCount = 0;
+
+    const subjectMeta = {
+      chemistry: { label: "الكيمياء", badge: "bg-blue-100 text-blue-800", icon: "🧪" },
+      physics: { label: "الفيزياء", badge: "bg-amber-100 text-amber-800", icon: "⚡" },
+      biology: { label: "الأحياء", badge: "bg-emerald-100 text-emerald-800", icon: "🔬" }
+    };
+
+    function initApp() {
+      applySettingsUI();
+      renderExperiments();
+    }
+
+    function applySettingsUI() {
+      document.getElementById("header-school-name").textContent = appSettings.schoolName;
+      document.getElementById("report-school-name").textContent = appSettings.schoolName;
+      document.getElementById("teacher-name").value = appSettings.teacherName;
+      document.getElementById("setting-school-name").value = appSettings.schoolName;
+      document.getElementById("setting-teacher-name").value = appSettings.teacherName;
+      document.getElementById("setting-admin-pass").value = appSettings.adminPass;
+    }
+
+    function showView(viewName) {
+      ["home", "lab", "admin"].forEach(v => {
+        document.getElementById("view-" + v).classList.add("hidden");
+      });
+      document.getElementById("view-" + viewName).classList.remove("hidden");
+      if (viewName === "home") renderExperiments();
+      if (viewName === "admin") renderAdminList();
+    }
+
+    function filterSubject(sub) {
+      currentFilter = sub;
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        if (btn.dataset.sub === sub) {
+          btn.classList.add("ring-2", "ring-slate-900");
+        } else {
+          btn.classList.remove("ring-2", "ring-slate-900");
+        }
+      });
+      renderExperiments();
+    }
+
+    function renderExperiments() {
+      const grid = document.getElementById("experiments-grid");
+      grid.innerHTML = "";
+      const filtered = currentFilter === "all" ? experiments : experiments.filter(e => e.subject === currentFilter);
+
+      filtered.forEach(exp => {
+        const meta = subjectMeta[exp.subject] || subjectMeta.chemistry;
+        const card = document.createElement("div");
+        card.className = "bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between";
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold px-3 py-1 rounded-full ${meta.badge}">${meta.icon} ${meta.label}</span>
+              <span class="text-xs text-slate-500 font-semibold">${exp.grade}</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-slate-900 mb-2">${exp.title}</h3>
+            <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed mb-4">${exp.goal}</p>
+          </div>
+          <button onclick="openExperiment(${exp.id})" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-sky-800 text-white font-bold text-sm transition">
+            بدء التجربة على الطاولة
+          </button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function openExperiment(id) {
+      activeExp = experiments.find(e => e.id === id);
+      if (!activeExp) return;
+
+      const meta = subjectMeta[activeExp.subject] || subjectMeta.chemistry;
+      document.getElementById("lab-badge").className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${meta.badge}`;
+      document.getElementById("lab-badge").textContent = `${meta.icon} ${meta.label} • ${activeExp.grade}`;
+      document.getElementById("lab-title").textContent = activeExp.title;
+      document.getElementById("lab-goal").textContent = activeExp.goal;
+      document.getElementById("report-exp-title").textContent = activeExp.title;
+
+      resetLabWorkspace();
+      showView("lab");
+    }
+
+    function triggerVirtualHand(stepIndex, toolName) {
+      const leftHand = document.getElementById("virtual-hand-left");
+      const rightHand = document.getElementById("virtual-hand-right");
+      const leftTag = document.getElementById("hand-left-tag");
+      const rightTag = document.getElementById("hand-right-tag");
+
+      leftHand.classList.remove("animate-hand-left");
+      rightHand.classList.remove("animate-hand-right");
+      leftTag.classList.add("hidden");
+      rightTag.classList.add("hidden");
+
+      void leftHand.offsetWidth;
+      void rightHand.offsetWidth;
+
+      if (stepIndex % 2 === 0) {
+        leftTag.textContent = toolName;
+        leftTag.classList.remove("hidden");
+        leftHand.classList.add("animate-hand-left");
+        setTimeout(() => leftTag.classList.add("hidden"), 1050);
+      } else {
+        rightTag.textContent = toolName;
+        rightTag.classList.remove("hidden");
+        rightHand.classList.add("animate-hand-right");
+        setTimeout(() => rightTag.classList.add("hidden"), 1050);
+      }
+    }
+
+    function resetLabWorkspace() {
+      if (!activeExp) return;
+      completedStepsCount = 0;
+
+      ["chemistry", "physics", "biology"].forEach(sub => {
+        const el = document.getElementById("scene-" + sub);
+        if (activeExp.subject === sub) {
+          el.classList.remove("hidden");
+          el.classList.add("flex");
+        } else {
+          el.classList.add("hidden");
+          el.classList.remove("flex");
+        }
+      });
+
+      const liquid = document.getElementById("beaker-liquid");
+      liquid.style.height = "0%";
+      liquid.style.backgroundColor = "rgba(56, 189, 248, 0.45)";
+      document.getElementById("bubbles-container").classList.add("hidden");
+
+      ["comp-battery", "comp-resistor", "comp-meter"].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.add("opacity-45");
+        el.classList.remove("border-amber-500", "bg-amber-50", "shadow-sm");
+      });
+      ["wire-1", "wire-2"].forEach(id => {
+        const w = document.getElementById(id);
+        w.classList.remove("bg-amber-500");
+        w.classList.add("bg-slate-300");
+      });
+      document.getElementById("circuit-box").classList.remove("border-amber-500");
+
+      const sample = document.getElementById("bio-sample");
+      sample.style.backgroundColor = "rgba(167, 243, 208, 0.7)";
+      sample.style.transform = "scale(1)";
+
+      const stepsEl = document.getElementById("lab-steps");
+      stepsEl.innerHTML = activeExp.steps.map((s, idx) => `
+        <li id="step-item-${idx}" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2 text-slate-700">
+          <span class="font-bold text-sky-700">${idx + 1}.</span>
+          <span>${s}</span>
+        </li>
+      `).join("");
+
+      const toolsEl = document.getElementById("lab-tools-buttons");
+      toolsEl.innerHTML = activeExp.tools.map((tool, idx) => `
+        <button id="tool-btn-${idx}" onclick="useLabTool(${idx}, '${tool.replace(/'/g, "\\'")}')" class="p-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-950 border border-sky-200 text-xs font-bold transition text-center">
+          + ${tool}
+        </button>
+      `).join("");
+
+      document.getElementById("lab-status-banner").textContent = "اضغط على الأداة الأولى لتبدأ اليد الافتراضية بإضافتها...";
+      document.getElementById("lab-sensor").textContent = "مستقر";
+      document.getElementById("report-observations").innerHTML = "<li>لم يتم تسجيل خطوات بعد.</li>";
+      document.getElementById("report-conclusion").textContent = "أكمل خطوات التجربة لظهور النتيجة العلمية.";
+    }
+
+    function useLabTool(idx, toolName) {
+      if (idx !== completedStepsCount) {
+        document.getElementById("lab-status-banner").textContent = `تنبيه: نفّذ الخطوة رقم ${completedStepsCount + 1} أولاً للحفاظ على تسلسل التجربة.`;
+        return;
+      }
+
+      triggerVirtualHand(idx, toolName);
+
+      const btn = document.getElementById(`tool-btn-${idx}`);
+      btn.disabled = true;
+      btn.className = "p-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold opacity-80 cursor-not-allowed";
+      btn.textContent = `✓ ${toolName}`;
+
+      const stepItem = document.getElementById(`step-item-${idx}`);
+      if (stepItem) {
+        stepItem.className = "p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 flex items-start gap-2 text-emerald-950 font-semibold";
+      }
+
+      if (completedStepsCount === 0) {
+        document.getElementById("report-observations").innerHTML = "";
+      }
+      const obsLi = document.createElement("li");
+      obsLi.textContent = `أضافت اليد الافتراضية (${toolName}) على الطاولة.`;
+      document.getElementById("report-observations").appendChild(obsLi);
+
+      if (activeExp.subject === "chemistry") {
+        const progressPercent = Math.min(82, Math.round(((completedStepsCount + 1) / activeExp.tools.length) * 78));
+        document.getElementById("beaker-liquid").style.height = progressPercent + "%";
+      } else if (activeExp.subject === "physics") {
+        const parts = ["comp-battery", "comp-resistor", "comp-meter"];
+        if (parts[completedStepsCount]) {
+          const comp = document.getElementById(parts[completedStepsCount]);
+          comp.classList.remove("opacity-45", "bg-slate-100");
+          comp.classList.add("border-amber-500", "bg-amber-50", "shadow-sm");
+        }
+        if (completedStepsCount >= 1) {
+          const w1 = document.getElementById("wire-1");
+          w1.classList.remove("bg-slate-300");
+          w1.classList.add("bg-amber-500");
+        }
+      } else if (activeExp.subject === "biology") {
+        const scaleVal = 1 + (completedStepsCount + 1) * 0.14;
+        document.getElementById("bio-sample").style.transform = `scale(${scaleVal})`;
+      }
+
+      completedStepsCount++;
+
+      if (completedStepsCount < activeExp.tools.length) {
+        document.getElementById("lab-status-banner").textContent = `تمت إضافة (${toolName}). انتقل للخطوة التالية.`;
+        document.getElementById("lab-sensor").textContent = "جاري التنفيذ";
+      } else {
+        if (activeExp.subject === "chemistry") {
+          document.getElementById("beaker-liquid").style.backgroundColor = activeExp.finalColor;
+          if (activeExp.hasBubbles) document.getElementById("bubbles-container").classList.remove("hidden");
+        } else if (activeExp.subject === "physics") {
+          const w2 = document.getElementById("wire-2");
+          w2.classList.remove("bg-slate-300");
+          w2.classList.add("bg-amber-500");
+          document.getElementById("circuit-box").classList.add("border-amber-500");
+        } else if (activeExp.subject === "biology") {
+          document.getElementById("bio-sample").style.backgroundColor = activeExp.finalColor;
+        }
+
+        document.getElementById("lab-status-banner").textContent = "اكتملت التجربة بنجاح. تم تحديث النتيجة في التقرير.";
+        document.getElementById("lab-sensor").textContent = activeExp.finalSensor;
+        document.getElementById("report-conclusion").textContent = activeExp.result;
+      }
+    }
+
+    function openAdminAuth() {
+      document.getElementById("admin-pass-input").value = "";
+      document.getElementById("auth-modal").classList.remove("hidden");
+    }
+
+    function verifyAdmin() {
+      const entered = document.getElementById("admin-pass-input").value;
+      if (entered === appSettings.adminPass) {
+        document.getElementById("auth-modal").classList.add("hidden");
+        showView("admin");
+      } else {
+        alert("كلمة المرور غير صحيحة.");
+      }
+    }
+
+    function saveSettings() {
+      appSettings.schoolName = document.getElementById("setting-school-name").value.trim() || defaultSettings.schoolName;
+      appSettings.teacherName = document.getElementById("setting-teacher-name").value.trim() || defaultSettings.teacherName;
+      appSettings.adminPass = document.getElementById("setting-admin-pass").value.trim() || "1234";
+      localStorage.setItem("vlab_settings", JSON.stringify(appSettings));
+      applySettingsUI();
+      alert("تم حفظ إعدادات المدرسة بنجاح.");
+    }
+
+    function renderAdminList() {
+      const list = document.getElementById("admin-experiments-list");
+      list.innerHTML = experiments.map(exp => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold text-sky-700">${subjectMeta[exp.subject]?.label || "علوم"} • ${exp.grade}</span>
+            <h4 class="font-extrabold text-slate-900">${exp.title}</h4>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="editExperiment(${exp.id})" class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 text-xs font-bold">✏️ تعديل</button>
+            <button onclick="deleteExperiment(${exp.id})" class="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-800 hover:bg-rose-200 text-xs font-bold">🗑️ حذف</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function saveExperiment() {
+      const idVal = document.getElementById("edit-exp-id").value;
+      const title = document.getElementById("exp-title").value.trim();
+      const subject = document.getElementById("exp-subject").value;
+      const grade = document.getElementById("exp-grade").value.trim() || "عام";
+      const goal = document.getElementById("exp-goal").value.trim();
+      const tools = document.getElementById("exp-tools").value.split(/[,،]/).map(t => t.trim()).filter(Boolean);
+      const steps = document.getElementById("exp-steps").value.split("\n").map(s => s.trim()).filter(Boolean);
+      const finalColor = document.getElementById("exp-color").value;
+      const hasBubbles = document.getElementById("exp-bubbles").value === "true";
+      const finalSensor = document.getElementById("exp-sensor").value.trim() || "مكتمل";
+      const result = document.getElementById("exp-result").value.trim();
+
+      if (!title || !goal || tools.length === 0 || steps.length === 0) {
+        alert("يرجى تعبئة العنوان، الهدف، الأدوات، والخطوات.");
+        return;
+      }
+
+      if (idVal) {
+        const index = experiments.findIndex(e => e.id === Number(idVal));
+        if (index !== -1) {
+          experiments[index] = { id: Number(idVal), title, subject, grade, goal, tools, steps, finalColor, hasBubbles, finalSensor, result };
+        }
+      } else {
+        const newId = experiments.length ? Math.max(...experiments.map(e => e.id)) + 1 : 1;
+        experiments.push({ id: newId, title, subject, grade, goal, tools, steps, finalColor, hasBubbles, finalSensor, result });
+      }
+
+      localStorage.setItem("vlab_experiments", JSON.stringify(experiments));
+      clearExpForm();
+      renderAdminList();
+      alert("تم حفظ التجربة بنجاح.");
+    }
+
+    function editExperiment(id) {
+      const exp = experiments.find(e => e.id === id);
+      if (!exp) return;
+      document.getElementById("form-mode-title").textContent = "✏️ تعديل التجربة: " + exp.title;
+      document.getElementById("edit-exp-id").value = exp.id;
+      document.getElementById("exp-title").value = exp.title;
+      document.getElementById("exp-subject").value = exp.subject;
+      document.getElementById("exp-grade").value = exp.grade;
+      document.getElementById("exp-goal").value = exp.goal;
+      document.getElementById("exp-tools").value = exp.tools.join("، ");
+      document.getElementById("exp-steps").value = exp.steps.join("\n");
+      document.getElementById("exp-color").value = exp.finalColor;
+      document.getElementById("exp-bubbles").value = String(exp.hasBubbles);
+      document.getElementById("exp-sensor").value = exp.finalSensor;
+      document.getElementById("exp-result").value = exp.result;
+      window.scrollTo({ top: 200, behavior: "smooth" });
+    }
+
+    function deleteExperiment(id) {
+      if (!confirm("هل أنت متأكد من حذف هذه التجربة؟")) return;
+      experiments = experiments.filter(e => e.id !== id);
+      localStorage.setItem("vlab_experiments", JSON.stringify(experiments));
+      renderAdminList();
+    }
+
+    function clearExpForm() {
+      document.getElementById("form-mode-title").textContent = "➕ إضافة تجربة علمية جديدة";
+      document.getElementById("edit-exp-id").value = "";
+      ["exp-title", "exp-grade", "exp-goal", "exp-tools", "exp-steps", "exp-sensor", "exp-result"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+    }
+
+    function exportData() {
+      const dataStr = JSON.stringify({ settings: appSettings, experiments }, null, 2);
+      const blob = new Blob([dataStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "virtual-lab-backup.json";
+      a.click();
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported.settings) appSettings = imported.settings;
+          if (imported.experiments) experiments = imported.experiments;
+          localStorage.setItem("vlab_settings", JSON.stringify(appSettings));
+          localStorage.setItem("vlab_experiments", JSON.stringify(experiments));
+          applySettingsUI();
+          renderAdminList();
+          alert("تم استيراد التجارب والإعدادات بنجاح.");
+        } catch (err) {
+          alert("ملف غير صالح.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
