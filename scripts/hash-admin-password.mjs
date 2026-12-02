@@ -27,6 +27,7 @@ input.on("data", (chunk) => {
       const salt = randomBytes(16);
       const derivedKey = scryptSync(password, salt, 64);
       process.stdout.write(`ADMIN_PASSWORD_HASH=scrypt$${salt.toString("hex")}$${derivedKey.toString("hex")}\n`);
+      process.stdout.write("When saving this value in .env.local, escape each $ as \\$. Use the unescaped value in Vercel Environment Variables.\n");
       password = "";
       process.exit(0);
     }
