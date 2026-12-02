@@ -16,6 +16,7 @@ import type { Experiment, StepAction } from "@/types/experiment";
 import { evaluateAction, type LabAction } from "@/engine/stepEngine";
 import { evaluateReaction } from "@/engine/interactionEngine";
 import { ChemistryEffectsCanvas } from "@/components/Lab/ChemistryEffectsCanvas";
+import { ExperimentApparatus } from "@/components/Lab/ExperimentApparatus";
 import { DraggableShelfItem } from "@/components/Lab/DraggableShelfItem";
 import { parseLabSession, readLabSessionSnapshot, updateLabSession } from "@/lib/storage/labSessionRepository";
 import { subscribeToBrowserSnapshot } from "@/lib/storage/browserStore";
@@ -427,35 +428,17 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
             اسحب الأداة أو المادة إلى الطاولة، أو اخترها بالنقر.
           </p>
 
-          <div className="absolute left-1/2 top-40 flex -translate-x-1/2 flex-col items-center">
-            <div
-              className="relative z-10 h-44 w-32 overflow-hidden rounded-b-[48px] border-x-4 border-b-4 border-white/70 bg-white/10 shadow-[0_20px_40px_rgba(0,0,0,.35)]"
-            >
-              <motion.div
-                className="absolute bottom-0 left-0 right-0"
-                animate={{ height: `${fillLevel}%`, backgroundColor: liquidColor }}
-                transition={{ duration: 1.5, ease: "easeInOut" }}
-              />
-              {[25, 50, 75].map((mark) => (
-                <span key={mark} className="absolute right-2 w-5 border-t border-white/50" style={{ bottom: `${mark}%` }} />
-              ))}
-            </div>
-            {experiment.subject === "chemistry" && (
-              <div className="relative flex h-12 w-28 justify-center">
-                {isHeating && (
-                  <motion.div
-                    className="absolute -top-2 text-3xl"
-                    animate={{ scaleY: [0.85, 1.15, 0.9], scaleX: [0.92, 1.08, 0.95], opacity: [0.85, 1, 0.9] }}
-                    transition={{ duration: 0.45, repeat: Infinity, ease: "easeInOut" }}
-                  >
-                    🔥
-                  </motion.div>
-                )}
-                <div className="absolute bottom-3 h-2 w-24 rounded-full bg-slate-400 shadow-lg" />
-                <div className="absolute bottom-3 h-8 w-1 bg-slate-400" />
-              </div>
-            )}
-            <div className="z-10 mt-2 rounded-lg bg-black/50 px-4 py-2 font-mono text-sm text-emerald-300">{meterDisplay}</div>
+          <div className="absolute left-1/2 top-[132px] flex w-[min(90%,460px)] -translate-x-1/2 flex-col items-center">
+            <ExperimentApparatus
+              experiment={experiment}
+              liquidColor={liquidColor}
+              finalColor={experiment.outcome.finalColor}
+              fillLevel={fillLevel}
+              isHeating={isHeating}
+              isComplete={completedIds.length === experiment.steps.length}
+              isActive={appliedActions.length > 0}
+            />
+            <div className="z-10 mt-1 rounded-lg bg-black/50 px-4 py-2 font-mono text-sm text-emerald-300">{meterDisplay}</div>
           </div>
 
           {reactionFlash && (
