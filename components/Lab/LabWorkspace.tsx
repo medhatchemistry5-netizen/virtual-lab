@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import Image from "next/image";
 import {
   DndContext,
   KeyboardSensor,
@@ -401,6 +402,21 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
           <p className="text-xs font-extrabold text-sky-600">{t("lab.objective")}</p>
           <h1 className="mt-2 text-xl font-extrabold text-slate-950">{displayExperiment.title}</h1>
           <p className="mt-3 text-sm leading-7 text-slate-600">{displayExperiment.objective}</p>
+          {experiment.imageDataUrl && (
+            <figure className="mt-4 overflow-hidden rounded-xl border border-slate-200">
+              <Image
+                src={experiment.imageDataUrl}
+                alt={t("lab.aiImageAlt").replace("{title}", displayExperiment.title)}
+                width={768}
+                height={512}
+                unoptimized
+                className="max-h-44 w-full object-cover"
+              />
+              <figcaption className="bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600">
+                {t("lab.aiImage")}
+              </figcaption>
+            </figure>
+          )}
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
             <motion.div className="h-full rounded-full bg-emerald-500" animate={{ width: `${progress}%` }} />
           </div>

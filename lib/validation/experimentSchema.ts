@@ -38,6 +38,10 @@ export const experimentSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   titleEn: z.string().min(1),
+  imageDataUrl: z.string()
+    .max(2_500_000)
+    .regex(/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/)
+    .optional(),
   subject: z.enum(subjects),
   grade: z.string().min(1),
   difficulty: z.enum(["easy", "medium", "hard"]),

@@ -41,6 +41,8 @@ const translations = {
     "library.filterLabel": "تصفية التجارب حسب المادة",
     "library.duration": "المدة",
     "library.invalidStoredData": "تعذر قراءة التجارب المحفوظة. اعرض البيانات الافتراضية مؤقتاً.",
+    "library.aiImage": "مشهد ثلاثي الأبعاد مولّد بالذكاء الاصطناعي",
+    "library.imageAlt": "مشهد مختبري مولّد للتجربة: {title}",
     "lab.objective": "الهدف العلمي",
     "lab.safety": "إرشادات السلامة",
     "lab.steps": "خطوات التجربة",
@@ -101,6 +103,8 @@ const translations = {
     "lab.savedDataError": "تعذر قراءة التجارب المحفوظة.",
     "lab.unavailable": "التجربة غير متاحة في هذا المتصفح",
     "lab.localOnly": "التجارب المنشأة حالياً تُحفظ محلياً؛ افتحها من الجهاز الذي أنشأها.",
+    "lab.aiImage": "تصور ثلاثي الأبعاد مولّد بالذكاء الاصطناعي",
+    "lab.aiImageAlt": "تصور مختبري مولّد لتجربة {title}",
     "report.title": "تقرير مختبري رسمي",
     "report.teacher": "المعلم",
     "report.date": "تاريخ الجلسة",
@@ -281,6 +285,18 @@ const translations = {
     "admin.errorBackup": "تعذر قراءة ملف النسخة الاحتياطية.",
     "admin.errorRequiredSteps": "أكمل الحقول المطلوبة، وأضف خطوة واحدة على الأقل.",
     "admin.aiSafetyReview": "راجع المحتوى العلمي والسلامة قبل اعتماد التجربة.",
+    "admin.image3dTitle": "الصورة الواقعية ثلاثية الأبعاد",
+    "admin.image3dDescription": "أنشئ مشهداً مختبرياً واقعياً مناسباً للتجربة، أو ارفع صورة. ستظهر الصورة في مكتبة الطلاب وصفحة التجربة.",
+    "admin.generateImage": "توليد صورة بالذكاء الاصطناعي",
+    "admin.imageGenerating": "جارٍ توليد الصورة وضغطها...",
+    "admin.uploadImage": "رفع صورة",
+    "admin.imageGenerated": "تم توليد الصورة وإضافتها إلى التجربة.",
+    "admin.imageUploaded": "تم ضغط الصورة وإضافتها إلى التجربة.",
+    "admin.imagePlaceholder": "ستظهر معاينة الصورة هنا بعد التوليد أو الرفع.",
+    "admin.imageAlt": "صورة ثلاثية الأبعاد للتجربة: {title}",
+    "admin.imageNeedsDetails": "أدخل عنوان التجربة والهدف أولاً لتوليد صورة مناسبة.",
+    "admin.imageUploadInvalid": "اختر ملف صورة صالحاً لا يتجاوز حجمه 10 ميغابايت.",
+    "admin.errorImageGenerate": "تعذر توليد صورة التجربة.",
   },
   en: {
     "common.experiments": "Experiments",
@@ -319,6 +335,8 @@ const translations = {
     "library.filterLabel": "Filter experiments by subject",
     "library.duration": "Duration",
     "library.invalidStoredData": "Saved experiments could not be read. Showing the default library for now.",
+    "library.aiImage": "AI-generated 3D scene",
+    "library.imageAlt": "AI-generated laboratory scene for {title}",
     "lab.objective": "Scientific objective",
     "lab.safety": "Safety guidelines",
     "lab.steps": "Experiment steps",
@@ -379,6 +397,8 @@ const translations = {
     "lab.savedDataError": "Saved experiments could not be read.",
     "lab.unavailable": "This experiment is not available in this browser",
     "lab.localOnly": "Experiments are currently stored locally. Open this one on the device where it was created.",
+    "lab.aiImage": "AI-generated 3D visualization",
+    "lab.aiImageAlt": "AI-generated laboratory visualization for {title}",
     "report.title": "Official laboratory report",
     "report.teacher": "Teacher",
     "report.date": "Session date",
@@ -559,6 +579,18 @@ const translations = {
     "admin.errorBackup": "Could not read the backup file.",
     "admin.errorRequiredSteps": "Complete the required fields and add at least one step.",
     "admin.aiSafetyReview": "Review the scientific content and safety before approving this experiment.",
+    "admin.image3dTitle": "Realistic 3D image",
+    "admin.image3dDescription": "Generate a realistic laboratory scene for this experiment, or upload an image. It will appear in the student library and experiment page.",
+    "admin.generateImage": "Generate image with AI",
+    "admin.imageGenerating": "Generating and compressing image...",
+    "admin.uploadImage": "Upload image",
+    "admin.imageGenerated": "The image was generated and added to the experiment.",
+    "admin.imageUploaded": "The image was compressed and added to the experiment.",
+    "admin.imagePlaceholder": "The image preview will appear here after generation or upload.",
+    "admin.imageAlt": "AI-generated 3D image for {title}",
+    "admin.imageNeedsDetails": "Enter the experiment title and objective first to generate a suitable image.",
+    "admin.imageUploadInvalid": "Choose a valid image file no larger than 10 MB.",
+    "admin.errorImageGenerate": "Could not generate the experiment image.",
   },
 } as const;
 
@@ -620,6 +652,15 @@ const serverErrorTranslations: Record<string, string> = {
   "سجّل دخول المعلم أولاً.": "Sign in as a teacher first.",
   "بيانات طلب التجربة غير صالحة.": "The experiment request is invalid.",
   "أدخل المادة والصف وموضوعاً واضحاً للتجربة.": "Enter a subject, grade, and clear experiment topic.",
+  "بيانات طلب الصورة غير صالحة.": "The image request is invalid.",
+  "أكمل عنوان التجربة والهدف قبل توليد الصورة.": "Complete the experiment title and objective before generating an image.",
+  "تعذر الاتصال بخدمة توليد الصور؛ حاول مجدداً.": "Could not connect to the image generation service. Try again.",
+  "استجابة خدمة توليد الصور غير صالحة.": "The image generation service returned an invalid response.",
+  "لم تُرجع خدمة توليد الصور صورة قابلة للعرض.": "The image generation service did not return a displayable image.",
+  "تعذر قراءة الصورة.": "Could not read the image.",
+  "تعذر تجهيز الصورة في هذا المتصفح.": "Could not process the image in this browser.",
+  "حجم الصورة بعد الضغط أكبر من الحد المسموح.": "The compressed image exceeds the allowed size.",
+  "تعذر قراءة ملف الصورة.": "Could not read the image file.",
   "بيانات الدخول غير صالحة.": "The sign-in details are invalid.",
   "أدخل كلمة المرور.": "Enter the password.",
   "إعدادات دخول المعلم غير مكتملة على الخادم.": "Teacher sign-in is not fully configured on the server.",
@@ -638,8 +679,10 @@ export function localizeErrorMessage(language: Language, message: string) {
   const exactTranslation = serverErrorTranslations[message];
   if (exactTranslation) return exactTranslation;
   if (message.startsWith("أضف OPENAI_API_KEY")) {
-    return "AI generation is not configured. Add OPENAI_API_KEY to the Vercel environment variables.";
+    return "AI generation is not configured. Add OPENAI_API_KEY to the server environment variables.";
   }
+  const imageStatus = message.match(/تعذر توليد الصورة من OpenAI \(رمز الاستجابة (\d+)\)\./);
+  if (imageStatus) return `OpenAI could not generate the image (status ${imageStatus[1]}).`;
   const openAiStatus = message.match(/تعذر إنشاء التجربة من OpenAI \(رمز الاستجابة (\d+)\)\./);
   if (openAiStatus) return `OpenAI could not generate the experiment (status ${openAiStatus[1]}).`;
   if (/[\u0600-\u06FF]/.test(message)) return "The request could not be completed. Please try again.";

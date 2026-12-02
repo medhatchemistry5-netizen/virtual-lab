@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { Experiment, Subject } from "@/types/experiment";
 import { parseExperimentSnapshot, readExperimentSnapshot, EXPERIMENTS_STORAGE_KEY } from "@/lib/storage/experimentRepository";
@@ -92,9 +93,26 @@ export function ExperimentLibrary({ experiments: initialExperiments }: { experim
             return (
               <article key={experiment.id} className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
                 <div className="relative h-36 overflow-hidden bg-gradient-to-br from-slate-900 to-slate-700">
-                  <div className="absolute inset-0 grid place-items-center text-6xl transition duration-500 group-hover:scale-110">
-                    {subjectMeta.icon}
-                  </div>
+                  {experiment.imageDataUrl ? (
+                    <>
+                      <Image
+                        src={experiment.imageDataUrl}
+                        alt={t("library.imageAlt").replace("{title}", displayExperiment.title)}
+                        fill
+                        unoptimized
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        className="object-cover transition duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 to-transparent" />
+                      <span className="absolute bottom-3 left-3 rounded-full bg-slate-950/65 px-2.5 py-1 text-[10px] font-bold text-white">
+                        {t("library.aiImage")}
+                      </span>
+                    </>
+                  ) : (
+                    <div className="absolute inset-0 grid place-items-center text-6xl transition duration-500 group-hover:scale-110">
+                      {subjectMeta.icon}
+                    </div>
+                  )}
                   <span className={`absolute right-4 top-4 rounded-full px-3 py-1 text-xs font-extrabold ${subjectMeta.className}`}>
                     {t(subjectTranslationKey(experiment.subject))}
                   </span>

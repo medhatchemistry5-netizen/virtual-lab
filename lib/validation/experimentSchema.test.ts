@@ -18,4 +18,16 @@ describe("experiment seed validation", () => {
       expect(experimentSchema.safeParse(experiment).success).toBe(true);
     }
   });
+
+  it("accepts optimized local image data and rejects non-image URLs", () => {
+    const experiment = seedExperiments[0];
+    expect(experimentSchema.safeParse({
+      ...experiment,
+      imageDataUrl: "data:image/webp;base64,ZmFrZQ==",
+    }).success).toBe(true);
+    expect(experimentSchema.safeParse({
+      ...experiment,
+      imageDataUrl: "https://example.com/lab.png",
+    }).success).toBe(false);
+  });
 });

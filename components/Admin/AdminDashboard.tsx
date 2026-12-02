@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { seedExperiments } from "@/data/seedExperiments";
 import { InstrumentIcon, MaterialIcon } from "@/components/Instruments/InstrumentIcon";
 import { experimentRepository } from "@/lib/storage/experimentRepository";
@@ -22,6 +23,7 @@ import { DEFAULT_SCHOOL_SETTINGS } from "@/types/schoolSettings";
 import { experimentSchema } from "@/lib/validation/experimentSchema";
 import { localizeErrorMessage, localizedExperiment, subjectTranslationKey, type TranslationKey } from "@/lib/i18n";
 import { useLanguage } from "@/components/UI/LanguageProvider";
+import { compressImageDataUrl, readImageFile } from "@/lib/images/compressImageDataUrl";
 
 const actionKeys: Record<StepAction, TranslationKey> = {
   add: "action.add",
@@ -101,6 +103,7 @@ export function AdminDashboard() {
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
   const [experiments, setExperiments] = useState<Experiment[]>([]);
   const [settings, setSettings] = useState(DEFAULT_SCHOOL_SETTINGS);
   const [notice, setNotice] = useState("");
@@ -234,6 +237,69 @@ export function AdminDashboard() {
       setNotice(getErrorMessage(error, t("admin.errorGenerate"), language));
     } finally {
       setBusy(false);
+    }
+  }
+
+  function updateDraftImage(target: "ai" | "manual", draftId: string, imageDataUrl: string) {
+    const update = (draft: Experiment | null) =>
+      draft?.id === draftId ? { ...draft, imageDataUrl } : draft;
+    if (target === "ai") setAiDraft(update);
+    else setManualDraft(update);
+  }
+
+  async function generateExperimentImage(draft: Experiment, target: "ai" | "manual") {
+    if (draft.title.trim().length < 2 || draft.objective.trim().length < 4) {
+      setNotice(t("admin.imageNeedsDetails"));
+      return;
+    }
+
+    setImageBusy(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/experiments/generate-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: draft.title,
+          titleEn: draft.titleEn,
+          subject: draft.subject,
+          objective: draft.objective,
+          objectiveEn: draft.objectiveEn,
+          tools: draft.tools.map((tool) => tool.nameEn || tool.nameAr),
+          materials: draft.materials.map((material) => material.nameEn || material.nameAr),
+        }),
+      });
+      const result = await response.json() as { error?: string; imageDataUrl?: string };
+      if (!response.ok || !result.imageDataUrl) {
+        throw new Error(result.error ?? t("admin.errorImageGenerate"));
+      }
+      const compressedImage = await compressImageDataUrl(result.imageDataUrl);
+      updateDraftImage(target, draft.id, compressedImage);
+      setNotice(t("admin.imageGenerated"));
+    } catch (error) {
+      setNotice(getErrorMessage(error, t("admin.errorImageGenerate"), language));
+    } finally {
+      setImageBusy(false);
+    }
+  }
+
+  async function uploadExperimentImage(file: File | undefined, draft: Experiment, target: "ai" | "manual") {
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
+      setNotice(t("admin.imageUploadInvalid"));
+      return;
+    }
+
+    setImageBusy(true);
+    setNotice("");
+    try {
+      const imageDataUrl = await compressImageDataUrl(await readImageFile(file));
+      updateDraftImage(target, draft.id, imageDataUrl);
+      setNotice(t("admin.imageUploaded"));
+    } catch (error) {
+      setNotice(getErrorMessage(error, t("admin.errorImageGenerate"), language));
+    } finally {
+      setImageBusy(false);
     }
   }
 
@@ -429,7 +495,25 @@ export function AdminDashboard() {
                 <ul className="mt-3 list-inside list-disc space-y-1 text-sm">
                   {localizedExperiment(aiDraft, language).safetyNotes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}
                 </ul>
-                <button type="button" onClick={() => void saveExperiments([...experiments, aiDraft], t("admin.savedAIDraft")).then((saved) => { if (saved) setAiDraft(null); })} className="mt-4 rounded-xl bg-slate-950 px-4 py-2 font-bold text-white">
+                {aiDraft.imageDataUrl && (
+                  <Image
+                    src={aiDraft.imageDataUrl}
+                    alt={t("admin.imageAlt").replace("{title}", localizedExperiment(aiDraft, language).title)}
+                    width={768}
+                    height={512}
+                    unoptimized
+                    className="mt-4 max-h-72 w-full rounded-xl object-cover"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => void generateExperimentImage(aiDraft, "ai")}
+                  disabled={imageBusy}
+                  className="mt-4 rounded-xl border border-sky-300 bg-white px-4 py-2 font-bold text-sky-900 disabled:opacity-60"
+                >
+                  {imageBusy ? t("admin.imageGenerating") : t("admin.generateImage")}
+                </button>
+                <button type="button" disabled={imageBusy} onClick={() => void saveExperiments([...experiments, aiDraft], t("admin.savedAIDraft")).then((saved) => { if (saved) setAiDraft(null); })} className="mt-4 rounded-xl bg-slate-950 px-4 py-2 font-bold text-white disabled:opacity-60">
                   {t("admin.saveExperiment")}
                 </button>
               </div>
@@ -492,6 +576,48 @@ export function AdminDashboard() {
                     <textarea required value={manualDraft.outcome.conclusionEn ?? ""} onChange={(event) => setManualDraft({ ...manualDraft, outcome: { ...manualDraft.outcome, conclusionEn: event.target.value } })} rows={2} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3" />
                   </label>
                 </div>
+
+                <fieldset className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
+                  <legend className="px-1 text-sm font-extrabold">{t("admin.image3dTitle")}</legend>
+                  <p className="text-sm leading-6 text-slate-600">{t("admin.image3dDescription")}</p>
+                  {manualDraft.imageDataUrl ? (
+                    <Image
+                      src={manualDraft.imageDataUrl}
+                      alt={t("admin.imageAlt").replace("{title}", localizedExperiment(manualDraft, language).title)}
+                      width={768}
+                      height={512}
+                      unoptimized
+                      className="mt-3 max-h-72 w-full rounded-xl object-cover"
+                    />
+                  ) : (
+                    <div className="mt-3 grid min-h-32 place-items-center rounded-xl border border-dashed border-sky-300 bg-white px-4 text-center text-sm text-slate-500">
+                      {t("admin.imagePlaceholder")}
+                    </div>
+                  )}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void generateExperimentImage(manualDraft, "manual")}
+                      disabled={imageBusy}
+                      className="rounded-xl bg-sky-700 px-4 py-2 font-bold text-white disabled:opacity-60"
+                    >
+                      {imageBusy ? t("admin.imageGenerating") : t("admin.generateImage")}
+                    </button>
+                    <label className="cursor-pointer rounded-xl border border-sky-300 bg-white px-4 py-2 text-sm font-bold text-sky-900">
+                      {t("admin.uploadImage")}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={imageBusy}
+                        className="sr-only"
+                        onChange={(event) => {
+                          void uploadExperimentImage(event.target.files?.[0], manualDraft, "manual");
+                          event.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                </fieldset>
 
                 <fieldset className="rounded-2xl bg-slate-50 p-4">
                   <legend className="px-1 text-sm font-extrabold">{t("admin.resources")}</legend>
@@ -591,7 +717,7 @@ export function AdminDashboard() {
                   <textarea value={(manualDraft.safetyNotesEn ?? []).join("\n")} onChange={(event) => setManualDraft({ ...manualDraft, safetyNotesEn: event.target.value.split("\n") })} rows={2} className="mt-2 w-full rounded-xl border border-slate-300 p-3" />
                 </label>
                 <div className="flex flex-wrap gap-3">
-                  <button className="rounded-xl bg-emerald-600 px-5 py-3 font-extrabold text-white">{experiments.some((item) => item.id === manualDraft.id) ? t("admin.saveChanges") : t("admin.saveExperiment")}</button>
+                  <button disabled={imageBusy} className="rounded-xl bg-emerald-600 px-5 py-3 font-extrabold text-white disabled:opacity-60">{experiments.some((item) => item.id === manualDraft.id) ? t("admin.saveChanges") : t("admin.saveExperiment")}</button>
                   <button type="button" onClick={() => setManualDraft(null)} className="rounded-xl border border-slate-300 px-5 py-3 font-bold">{t("common.cancel")}</button>
                 </div>
               </form>

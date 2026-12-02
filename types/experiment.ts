@@ -120,6 +120,7 @@ export interface ExperimentSummary {
   id: string;
   title: string;
   titleEn: string;
+  imageDataUrl?: string;
   subject: Subject;
   grade: string;
   gradeEn?: string;
