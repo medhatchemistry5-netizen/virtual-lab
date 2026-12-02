@@ -1,5 +1,87 @@
 export type Subject = "chemistry" | "physics" | "biology";
 export type Difficulty = "easy" | "medium" | "hard";
+export type StepAction =
+  | "add"
+  | "pour"
+  | "mix"
+  | "heat"
+  | "measure"
+  | "connect"
+  | "observe"
+  | "switch-on"
+  | "adjust-lens"
+  | "apply-reagent";
+
+export interface ToolRef {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  icon: string;
+  capacity?: number;
+  unit?: string;
+}
+
+export interface MaterialRef {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  color: string;
+  icon: string;
+  concentration?: string;
+  quantityUnit: "ml" | "g" | "drops";
+}
+
+export interface StepCondition {
+  toolId: string;
+  materialId?: string;
+  action: StepAction;
+  quantity?: number;
+  temperature?: number;
+}
+
+export interface Step {
+  id: string;
+  title: string;
+  instruction: string;
+  action: StepAction;
+  condition: StepCondition;
+  hint: string;
+  visualEffect: "pour" | "mix" | "bubble" | "heat" | "measure" | "observe" | "none";
+  safetyWarning?: string;
+}
+
+export interface ObservationTemplate {
+  id: string;
+  text: string;
+  atStep: number;
+}
+
+export interface ExperimentOutcome {
+  finalColor: string;
+  bubbles: boolean;
+  gasType?: "hydrogen" | "carbon-dioxide" | "none";
+  temperature: number;
+  meterReadings: Record<string, number>;
+  observations: string[];
+  conclusion: string;
+}
+
+export interface Question {
+  id: string;
+  prompt: string;
+  options: string[];
+  answerIndex: number;
+}
+
+export interface Experiment extends ExperimentSummary {
+  theory: string;
+  safetyNotes: string[];
+  tools: ToolRef[];
+  materials: MaterialRef[];
+  steps: Step[];
+  outcome: ExperimentOutcome;
+  quiz?: Question[];
+}
 
 export interface ExperimentSummary {
   id: string;

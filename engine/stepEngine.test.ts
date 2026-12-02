@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { evaluateAction } from "@/engine/stepEngine";
+import type { Step } from "@/types/experiment";
+
+const step: Step = {
+  id: "pour-acid",
+  title: "إضافة الحمض",
+  instruction: "اسكب 50 مل",
+  action: "pour",
+  condition: {
+    toolId: "beaker",
+    materialId: "hydrochloric-acid",
+    action: "pour",
+    quantity: 50,
+  },
+  hint: "استخدم الكأس واسكب الحمض",
+  visualEffect: "pour",
+};
+
+describe("evaluateAction", () => {
+  it("accepts the correct tool, material, action, and quantity", () => {
+    const result = evaluateAction(step, {
+      toolId: "beaker",
+      materialId: "hydrochloric-acid",
+      action: "pour",
+      quantity: 48,
+    });
+    expect(result.correct).toBe(true);
+  });
+
+  it("rejects a different material with educational feedback", () => {
+    const result = evaluateAction(step, {
+      toolId: "beaker",
+      materialId: "water",
+      action: "pour",
+      quantity: 50,
+    });
+    expect(result.correct).toBe(false);
+    expect(result.message).toContain("استخدم");
+  });
+});
