@@ -12,41 +12,53 @@
       background-color: #eef3f8;
     }
 
-    /* حركة اليد الافتراضية عند إضافة مادة أو تشغيل أداة */
+    /* حركة اليد اليسرى (إضافة / صب) */
     @keyframes handPourLeft {
-      0% { transform: translate(0, 0) rotate(0deg); opacity: 0.95; }
-      45% { transform: translate(34px, 38px) rotate(-26deg); opacity: 1; }
-      75% { transform: translate(34px, 38px) rotate(-26deg); opacity: 1; }
-      100% { transform: translate(0, 0) rotate(0deg); opacity: 0.9; }
+      0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+      35% { transform: translate(42px, 44px) scale(1.06) rotate(-22deg); }
+      70% { transform: translate(42px, 48px) scale(1.06) rotate(-32deg); }
+      100% { transform: translate(0, 0) scale(1) rotate(0deg); }
     }
 
+    /* حركة اليد اليمنى (توصيل / تشغيل / فحص) */
     @keyframes handActRight {
-      0% { transform: translate(0, 0) rotate(0deg); opacity: 0.95; }
-      45% { transform: translate(-34px, 36px) rotate(22deg); opacity: 1; }
-      75% { transform: translate(-34px, 36px) rotate(22deg); opacity: 1; }
-      100% { transform: translate(0, 0) rotate(0deg); opacity: 0.9; }
+      0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+      35% { transform: translate(-42px, 44px) scale(1.06) rotate(20deg); }
+      70% { transform: translate(-42px, 48px) scale(1.06) rotate(28deg); }
+      100% { transform: translate(0, 0) scale(1) rotate(0deg); }
     }
 
     .animate-hand-left {
-      animation: handPourLeft 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: handPourLeft 1.15s cubic-bezier(0.25, 1, 0.5, 1);
     }
 
     .animate-hand-right {
-      animation: handActRight 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: handActRight 1.15s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    /* قطرة أو نبضة عند الإضافة */
+    @keyframes pulseAction {
+      0% { transform: scale(0.96); }
+      50% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+
+    .pulse-action {
+      animation: pulseAction 0.45s ease;
     }
 
     /* تصاعد الفقاعات */
     @keyframes bubbleUp {
-      0% { transform: translateY(0) scale(0.8); opacity: 0.9; }
+      0% { transform: translateY(0) scale(0.75); opacity: 0.9; }
       100% { transform: translateY(-115px) scale(1.25); opacity: 0; }
     }
 
     .bubble {
       position: absolute;
       bottom: 8px;
-      background: rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.88);
       border-radius: 50%;
-      animation: bubbleUp 1.7s infinite ease-in;
+      animation: bubbleUp 1.65s infinite ease-in;
     }
 
     .liquid-transition {
@@ -175,31 +187,34 @@
             <div class="relative bg-gradient-to-b from-slate-100 to-slate-200 rounded-2xl pt-4 overflow-hidden border border-slate-300 min-h-80 flex flex-col justify-between">
 
               <!-- اليد اليسرى الافتراضية -->
-              <div id="virtual-hand-left" class="absolute top-3 left-3 z-20 pointer-events-none select-none flex flex-col items-center transition-opacity">
-                <div class="w-12 h-12 rounded-2xl bg-white shadow-md border border-slate-300 flex items-center justify-center text-2xl">
+              <div id="virtual-hand-left" class="absolute top-3 left-3 z-20 pointer-events-none select-none flex flex-col items-center">
+                <div class="w-12 h-12 rounded-2xl bg-white shadow-md border-2 border-sky-200 flex items-center justify-center text-2xl">
                   🧤
                 </div>
-                <span id="hand-left-tag" class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/80 text-white text-[10px] font-bold hidden">
+                <span id="hand-left-tag" class="mt-1 px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-bold hidden max-w-28 truncate">
                   إضافة
                 </span>
               </div>
 
               <!-- اليد اليمنى الافتراضية -->
-              <div id="virtual-hand-right" class="absolute top-3 right-3 z-20 pointer-events-none select-none flex flex-col items-center transition-opacity">
-                <div class="w-12 h-12 rounded-2xl bg-white shadow-md border border-slate-300 flex items-center justify-center text-2xl">
+              <div id="virtual-hand-right" class="absolute top-3 right-3 z-20 pointer-events-none select-none flex flex-col items-center">
+                <div class="w-12 h-12 rounded-2xl bg-white shadow-md border-2 border-amber-200 flex items-center justify-center text-2xl">
                   🧤
                 </div>
-                <span id="hand-right-tag" class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/80 text-white text-[10px] font-bold hidden">
+                <span id="hand-right-tag" class="mt-1 px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-bold hidden max-w-28 truncate">
                   تشغيل
                 </span>
               </div>
 
               <!-- منطقة الأدوات والمحاكاة فوق الطاولة -->
-              <div class="flex-1 flex items-center justify-center px-4 pt-10 pb-3 z-10">
+              <div class="flex-1 flex items-center justify-center px-4 pt-12 pb-3 z-10">
 
-                <!-- 1. مشهد الكيمياء: كأس زجاجي -->
+                <!-- 1. مشهد الكيمياء: كأس زجاجي مدرّج -->
                 <div id="scene-chemistry" class="hidden flex-col items-center justify-end">
-                  <div class="relative w-32 h-36 border-x-4 border-b-4 border-sky-600/80 rounded-b-3xl bg-white/75 backdrop-blur-xs flex items-end overflow-hidden shadow-sm">
+                  <div id="beaker-container" class="relative w-32 h-36 border-x-4 border-b-4 border-sky-700/80 rounded-b-3xl bg-white/80 flex items-end overflow-hidden shadow-sm">
+                    <div class="absolute right-1 top-3 text-[9px] font-mono text-slate-400 leading-4 select-none">
+                      — 100<br>— 75<br>— 50<br>— 25
+                    </div>
                     <div id="beaker-liquid" class="w-full liquid-transition relative" style="height: 0%; background-color: rgba(56, 189, 248, 0.45);">
                       <div id="bubbles-container" class="hidden">
                         <div class="bubble w-2 h-2 left-4" style="animation-delay: 0s;"></div>
@@ -213,7 +228,7 @@
 
                 <!-- 2. مشهد الفيزياء: دائرة كهربائية على الطاولة -->
                 <div id="scene-physics" class="hidden flex-col items-center justify-center w-full">
-                  <div id="circuit-box" class="w-full max-w-xs border-2 border-dashed border-slate-400 rounded-2xl p-3.5 bg-white/90 transition-all duration-500 shadow-sm">
+                  <div id="circuit-box" class="w-full max-w-xs border-2 border-dashed border-slate-400 rounded-2xl p-3.5 bg-white/95 transition-all duration-500 shadow-sm">
                     <div class="flex items-center justify-between gap-2 text-xs text-slate-800">
                       <div id="comp-battery" class="flex flex-col items-center p-2 rounded-xl bg-slate-100 border border-slate-300 opacity-45 transition">
                         <span class="text-xl">🔋</span>
@@ -235,8 +250,8 @@
 
                 <!-- 3. مشهد الأحياء: شريحة فحص وعدسة مجهر -->
                 <div id="scene-biology" class="hidden flex-col items-center justify-center">
-                  <div id="bio-lens" class="w-32 h-32 rounded-full border-4 border-emerald-600/70 bg-white/90 flex items-center justify-center transition-all duration-700 shadow-sm">
-                    <div id="bio-sample" class="w-20 h-20 rounded-2xl bg-emerald-200/70 border border-emerald-400 flex items-center justify-center text-3xl transition-all duration-700">
+                  <div id="bio-lens" class="w-32 h-32 rounded-full border-4 border-emerald-600/80 bg-white/95 flex items-center justify-center transition-all duration-700 shadow-sm">
+                    <div id="bio-sample" class="w-20 h-20 rounded-2xl bg-emerald-200/75 border border-emerald-400 flex items-center justify-center text-3xl transition-all duration-700">
                       🌿
                     </div>
                   </div>
@@ -606,13 +621,20 @@
         leftTag.textContent = toolName;
         leftTag.classList.remove("hidden");
         leftHand.classList.add("animate-hand-left");
-        setTimeout(() => leftTag.classList.add("hidden"), 1050);
+        setTimeout(() => leftTag.classList.add("hidden"), 1150);
       } else {
         rightTag.textContent = toolName;
         rightTag.classList.remove("hidden");
         rightHand.classList.add("animate-hand-right");
-        setTimeout(() => rightTag.classList.add("hidden"), 1050);
+        setTimeout(() => rightTag.classList.add("hidden"), 1150);
       }
+    }
+
+    function pulseSceneElement(el) {
+      if (!el) return;
+      el.classList.remove("pulse-action");
+      void el.offsetWidth;
+      el.classList.add("pulse-action");
     }
 
     function resetLabWorkspace() {
@@ -648,7 +670,7 @@
       document.getElementById("circuit-box").classList.remove("border-amber-500");
 
       const sample = document.getElementById("bio-sample");
-      sample.style.backgroundColor = "rgba(167, 243, 208, 0.7)";
+      sample.style.backgroundColor = "rgba(167, 243, 208, 0.75)";
       sample.style.transform = "scale(1)";
 
       const stepsEl = document.getElementById("lab-steps");
@@ -700,12 +722,14 @@
       if (activeExp.subject === "chemistry") {
         const progressPercent = Math.min(82, Math.round(((completedStepsCount + 1) / activeExp.tools.length) * 78));
         document.getElementById("beaker-liquid").style.height = progressPercent + "%";
+        pulseSceneElement(document.getElementById("beaker-container"));
       } else if (activeExp.subject === "physics") {
         const parts = ["comp-battery", "comp-resistor", "comp-meter"];
         if (parts[completedStepsCount]) {
           const comp = document.getElementById(parts[completedStepsCount]);
           comp.classList.remove("opacity-45", "bg-slate-100");
           comp.classList.add("border-amber-500", "bg-amber-50", "shadow-sm");
+          pulseSceneElement(comp);
         }
         if (completedStepsCount >= 1) {
           const w1 = document.getElementById("wire-1");
@@ -714,7 +738,9 @@
         }
       } else if (activeExp.subject === "biology") {
         const scaleVal = 1 + (completedStepsCount + 1) * 0.14;
-        document.getElementById("bio-sample").style.transform = `scale(${scaleVal})`;
+        const sample = document.getElementById("bio-sample");
+        sample.style.transform = `scale(${scaleVal})`;
+        pulseSceneElement(sample);
       }
 
       completedStepsCount++;
