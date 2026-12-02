@@ -1,14 +1,14 @@
 import type { Experiment } from "@/types/experiment";
 
-const beaker = { id: "beaker", nameAr: "كأس زجاجي", nameEn: "Beaker", icon: "🥛", capacity: 250, unit: "ml" };
-const graduatedCylinder = { id: "graduated-cylinder", nameAr: "مخبار مدرج", nameEn: "Graduated cylinder", icon: "🧪", capacity: 100, unit: "ml" };
-const bunsenBurner = { id: "bunsen-burner", nameAr: "موقد افتراضي", nameEn: "Virtual burner", icon: "🔥", unit: "°C" };
-const battery = { id: "battery", nameAr: "بطارية", nameEn: "Battery", icon: "🔋", capacity: 9, unit: "V" };
-const wires = { id: "wires", nameAr: "أسلاك توصيل", nameEn: "Wires", icon: "〰️" };
-const pendulum = { id: "pendulum", nameAr: "البندول", nameEn: "Pendulum", icon: "🕰️" };
-const microscope = { id: "microscope", nameAr: "مجهر ضوئي", nameEn: "Microscope", icon: "🔬", capacity: 40, unit: "×" };
-const slide = { id: "slide", nameAr: "شريحة زجاجية", nameEn: "Glass slide", icon: "▱" };
-const dropper = { id: "dropper", nameAr: "قطارة", nameEn: "Dropper", icon: "💧" };
+const beaker = { id: "beaker", nameAr: "كأس زجاجي", nameEn: "Beaker", icon: "🥛", visualType: "beaker" as const, capacity: 250, unit: "ml" };
+const graduatedCylinder = { id: "graduated-cylinder", nameAr: "مخبار مدرج", nameEn: "Graduated cylinder", icon: "🧪", visualType: "graduated-cylinder" as const, capacity: 100, unit: "ml" };
+const bunsenBurner = { id: "bunsen-burner", nameAr: "موقد افتراضي", nameEn: "Virtual burner", icon: "🔥", visualType: "bunsen-burner" as const, unit: "°C" };
+const battery = { id: "battery", nameAr: "بطارية", nameEn: "Battery", icon: "🔋", visualType: "battery" as const, capacity: 9, unit: "V" };
+const wires = { id: "wires", nameAr: "أسلاك توصيل", nameEn: "Wires", icon: "〰️", visualType: "wire" as const };
+const pendulum = { id: "pendulum", nameAr: "البندول", nameEn: "Pendulum", icon: "🕰️", visualType: "pendulum" as const };
+const microscope = { id: "microscope", nameAr: "مجهر ضوئي", nameEn: "Microscope", icon: "🔬", visualType: "microscope" as const, capacity: 40, unit: "×" };
+const slide = { id: "slide", nameAr: "شريحة زجاجية", nameEn: "Glass slide", icon: "▱", visualType: "slide" as const };
+const dropper = { id: "dropper", nameAr: "قطارة", nameEn: "Dropper", icon: "💧", visualType: "dropper" as const };
 
 const acid = { id: "hydrochloric-acid", nameAr: "حمض الهيدروكلوريك", nameEn: "Hydrochloric acid", color: "#e8eef4", icon: "⚗️", concentration: "0.1 M", quantityUnit: "ml" as const };
 const base = { id: "sodium-hydroxide", nameAr: "هيدروكسيد الصوديوم", nameEn: "Sodium hydroxide", color: "#daeafa", icon: "⚗️", concentration: "0.1 M", quantityUnit: "ml" as const };

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/auth/adminSession";
+import { addExperimentVisualTypes } from "@/lib/instruments/visualType";
 import { experimentSchema } from "@/lib/validation/experimentSchema";
 
 const generationRequestSchema = z.object({
@@ -131,12 +132,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const experiment = {
+  const experiment = addExperimentVisualTypes({
     ...generatedExperiment.data,
     id: `ai-${randomUUID()}`,
     subject: requestData.data.subject,
     grade: requestData.data.grade,
     visible: false,
-  };
+  });
   return NextResponse.json({ experiment }, { headers: { "Cache-Control": "no-store" } });
 }

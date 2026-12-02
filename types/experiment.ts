@@ -1,5 +1,22 @@
 export type Subject = "chemistry" | "physics" | "biology";
 export type Difficulty = "easy" | "medium" | "hard";
+export const instrumentVisualTypes = [
+  "beaker",
+  "graduated-cylinder",
+  "erlenmeyer-flask",
+  "test-tube",
+  "dropper",
+  "bunsen-burner",
+  "battery",
+  "resistor",
+  "wire",
+  "multimeter",
+  "microscope",
+  "slide",
+  "pendulum",
+  "generic",
+] as const;
+export type InstrumentVisualType = (typeof instrumentVisualTypes)[number];
 export type StepAction =
   | "add"
   | "pour"
@@ -17,6 +34,7 @@ export interface ToolRef {
   nameAr: string;
   nameEn: string;
   icon: string;
+  visualType?: InstrumentVisualType;
   capacity?: number;
   unit?: string;
 }

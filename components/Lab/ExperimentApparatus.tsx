@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import type { Experiment } from "@/types/experiment";
+import { resolveToolVisualType } from "@/lib/instruments/visualType";
 
 interface ExperimentApparatusProps {
   experiment: Experiment;
@@ -11,6 +12,7 @@ interface ExperimentApparatusProps {
   isHeating: boolean;
   isComplete: boolean;
   isActive: boolean;
+  focusToolId?: string;
 }
 
 export function ExperimentApparatus({
@@ -21,38 +23,153 @@ export function ExperimentApparatus({
   isHeating,
   isComplete,
   isActive,
+  focusToolId,
 }: ExperimentApparatusProps) {
   const toolIds = new Set(experiment.tools.map((tool) => tool.id));
   const materialIds = new Set(experiment.materials.map((material) => material.id));
+  const visualTypes = new Set(experiment.tools.map(resolveToolVisualType));
+  const preferredTool = experiment.tools.find((tool) => tool.id === focusToolId);
+  const preferredType = preferredTool ? resolveToolVisualType(preferredTool) : undefined;
 
-  if (experiment.subject === "physics" && toolIds.has("pendulum")) {
+  if (experiment.subject === "physics" && (toolIds.has("pendulum") || preferredType === "pendulum")) {
     return <PendulumScene active={isActive} />;
   }
   if (experiment.subject === "physics") {
+    if (visualTypes.has("multimeter") && !toolIds.has("battery") && !toolIds.has("wires")) {
+      return <MultimeterScene active={isComplete} />;
+    }
     return <CircuitScene active={isComplete} />;
   }
-  if (experiment.subject === "biology" && toolIds.has("microscope")) {
+  if (experiment.subject === "biology" && (toolIds.has("microscope") || preferredType === "microscope")) {
     return <MicroscopeScene active={isActive} />;
   }
   if (experiment.subject === "biology") {
     return <SlideScene color={isComplete ? finalColor : liquidColor} active={isActive} />;
   }
-  if (materialIds.has("zinc")) {
+  if (materialIds.has("zinc") || visualTypes.has("erlenmeyer-flask")) {
     return (
       <FlaskScene
         fillLevel={fillLevel}
         liquidColor={liquidColor}
         active={isActive}
+        experimentTitle={experiment.title}
       />
     );
+  }
+  if (preferredType === "test-tube" || (visualTypes.has("test-tube") && !visualTypes.has("beaker"))) {
+    return <TestTubeScene liquidColor={liquidColor} fillLevel={fillLevel} active={isActive} />;
+  }
+  if (preferredType === "graduated-cylinder" && !visualTypes.has("beaker")) {
+    return <CylinderScene liquidColor={liquidColor} fillLevel={fillLevel} />;
+  }
+  if (preferredType === "bunsen-burner" && !visualTypes.has("beaker")) {
+    return <BurnerScene isHeating={isHeating} />;
   }
   return (
     <BeakerScene
       fillLevel={fillLevel}
       liquidColor={liquidColor}
       isHeating={isHeating}
-      hasDropper={toolIds.has("dropper")}
+      hasDropper={visualTypes.has("dropper")}
     />
+  );
+}
+
+function MultimeterScene({ active }: { active: boolean }) {
+  return (
+    <figure className="w-full max-w-[390px]" aria-label="مقياس رقمي متعدد">
+      <svg viewBox="0 0 400 320" role="img" aria-labelledby="multimeter-title">
+        <title id="multimeter-title">جهاز قياس رقمي للجهد والتيار</title>
+        <ellipse cx="200" cy="279" rx="124" ry="15" fill="#020617" opacity=".45" />
+        <path d="M118 48q0-18 20-18h124q20 0 20 18v193q0 17-18 17H136q-18 0-18-17Z" fill="#172033" stroke="#94a3b8" strokeWidth="8" />
+        <path d="M129 53q0-11 13-11h120q12 0 12 11v91H129Z" fill="#052e2b" stroke="#5eead4" strokeWidth="4" />
+        <text x="200" y="106" textAnchor="middle" fill={active ? "#a7f3d0" : "#6ee7b7"} fontFamily="monospace" fontSize="39">{active ? "9.00" : "0.00"}</text>
+        <text x="200" y="132" textAnchor="middle" fill="#99f6e4" fontSize="14">V  •  A</text>
+        <circle cx="200" cy="194" r="32" fill="#334155" stroke="#cbd5e1" strokeWidth="6" />
+        <path d="m200 194 16-18" stroke="#f8fafc" strokeWidth="5" strokeLinecap="round" />
+        <circle cx="200" cy="194" r="8" fill="#0f172a" />
+        <path d="M156 260q-31 31-63 7m151-7q33 31 64 7" fill="none" stroke="#ef4444" strokeWidth="7" strokeLinecap="round" />
+        <path d="M167 47v75" stroke="#fff" strokeWidth="5" opacity=".2" />
+      </svg>
+      <figcaption className="mt-1 text-center text-xs font-bold text-slate-300">مقياس متعدد · شاشة رقمية</figcaption>
+    </figure>
+  );
+}
+
+function TestTubeScene({
+  liquidColor,
+  fillLevel,
+  active,
+}: {
+  liquidColor: string;
+  fillLevel: number;
+  active: boolean;
+}) {
+  const liquidHeight = Math.min(115, (fillLevel / 78) * 115);
+  return (
+    <figure className="w-full max-w-[340px]" aria-label="أنبوبة اختبار تحتوي عينة">
+      <svg viewBox="0 0 400 320" role="img" aria-labelledby="test-tube-title">
+        <title id="test-tube-title">أنبوبة اختبار زجاجية</title>
+        <defs>
+          <clipPath id="test-tube-clip"><path d="M158 58h84v157q0 48-42 48t-42-48Z" /></clipPath>
+        </defs>
+        <ellipse cx="200" cy="275" rx="74" ry="12" fill="#020617" opacity=".4" />
+        <path d="M158 58h84v157q0 48-42 48t-42-48Z" fill="#dff7ff" fillOpacity=".13" stroke="#e0f7ff" strokeOpacity=".9" strokeWidth="6" />
+        <rect x="162" y={258 - liquidHeight} width="76" height={liquidHeight + 20} fill={liquidColor} fillOpacity=".78" clipPath="url(#test-tube-clip)" />
+        {liquidHeight > 0 && <ellipse cx="200" cy={258 - liquidHeight} rx="36" ry="5" fill={liquidColor} fillOpacity=".9" stroke="#e0f7ff" strokeOpacity=".48" strokeWidth="1.5" />}
+        <ellipse cx="200" cy="60" rx="42" ry="9" fill="#b9e8f4" fillOpacity=".16" stroke="#e0f7ff" strokeWidth="5" />
+        <path d="M175 70v105m50-105v107" stroke="#fff" strokeOpacity=".55" strokeWidth="5" />
+        {active && <g fill="#e0f7ff">
+          <circle cx="188" cy="223" r="5"><animate attributeName="cy" values="223;146;223" dur="1.8s" repeatCount="indefinite" /></circle>
+          <circle cx="213" cy="232" r="4"><animate attributeName="cy" values="232;169;232" dur="2.2s" repeatCount="indefinite" /></circle>
+        </g>}
+        <path d="M171 92h15m-15 24h11m-11 24h15" stroke="#fff" strokeWidth="3" opacity=".65" />
+      </svg>
+      <figcaption className="mt-1 text-center text-xs font-bold text-slate-300">أنبوبة اختبار · عينة التفاعل</figcaption>
+    </figure>
+  );
+}
+
+function CylinderScene({ liquidColor, fillLevel }: { liquidColor: string; fillLevel: number }) {
+  const liquidHeight = Math.min(152, (fillLevel / 78) * 152);
+  return (
+    <figure className="w-full max-w-[340px]" aria-label="مخبار مدرج لقياس الحجم">
+      <svg viewBox="0 0 400 320" role="img" aria-labelledby="cylinder-title">
+        <title id="cylinder-title">مخبار مدرج لقياس حجم السائل</title>
+        <defs>
+          <clipPath id="graduated-cylinder-clip">
+            <path d="M166 42h68v192q0 24-34 24t-34-24Z" />
+          </clipPath>
+        </defs>
+        <ellipse cx="200" cy="275" rx="76" ry="11" fill="#020617" opacity=".38" />
+        <path d="M166 42h68v192q0 24-34 24t-34-24Z" fill="#dff7ff" fillOpacity=".12" stroke="#e0f7ff" strokeWidth="5" />
+        <rect x="168" y={258 - liquidHeight} width="64" height={liquidHeight + 20} fill={liquidColor} fillOpacity=".78" clipPath="url(#graduated-cylinder-clip)" />
+        <ellipse cx="200" cy="43" rx="34" ry="7" fill="#c8e8f4" fillOpacity=".2" stroke="#e0f7ff" strokeWidth="4" />
+        <path d="M172 72h22m-22 26h15m-15 26h22m-22 26h15m-15 26h22m-22 26h15" stroke="#fff" strokeOpacity=".8" strokeWidth="3" />
+        <path d="M177 52v155m46-155v155" stroke="#fff" strokeOpacity=".46" strokeWidth="4" />
+        <path d="M163 258h74m-60 12h46" stroke="#cbd5e1" strokeWidth="6" strokeLinecap="round" />
+      </svg>
+      <figcaption className="mt-1 text-center text-xs font-bold text-slate-300">مخبار مدرج · قراءة الحجم</figcaption>
+    </figure>
+  );
+}
+
+function BurnerScene({ isHeating }: { isHeating: boolean }) {
+  return (
+    <figure className="w-full max-w-[340px]" aria-label="موقد بنزن افتراضي">
+      <svg viewBox="0 0 400 320" role="img" aria-labelledby="burner-title">
+        <title id="burner-title">موقد بنزن ولهب أزرق</title>
+        <ellipse cx="200" cy="274" rx="95" ry="14" fill="#020617" opacity=".4" />
+        <path d="M136 237h128l17 25H119Z" fill="#64748b" stroke="#cbd5e1" strokeWidth="5" />
+        <path d="M179 237V153h42v84" fill="#475569" stroke="#e2e8f0" strokeWidth="5" />
+        <path d="M172 153h56m-35 79v-65" stroke="#cbd5e1" strokeWidth="5" />
+        <circle cx="200" cy="198" r="9" fill="#0f172a" stroke="#e2e8f0" strokeWidth="4" />
+        <path d="M200 148q-52-43-5-104 0 37 25 48 30-28 17-55 63 68 8 111Z" fill={isHeating ? "#38bdf8" : "#2563eb"} stroke="#bae6fd" strokeWidth="4" />
+        <path d="M197 143q-22-29 5-57 2 24 20 28 12 12 0 29Z" fill="#fef3c7" />
+        <path d="M190 61q10-12 18-21m14 43 12-15" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".62" />
+      </svg>
+      <figcaption className="mt-1 text-center text-xs font-bold text-slate-300">موقد بنزن · لهب افتراضي</figcaption>
+    </figure>
   );
 }
 
@@ -69,7 +186,7 @@ function BeakerScene({
 }) {
   const liquidHeight = Math.min(112, (fillLevel / 78) * 112);
   return (
-    <figure className="relative w-full max-w-[390px]" aria-label="كأس المعايرة ومحلول التجربة">
+    <figure className="relative w-full max-w-[390px]" aria-label="كأس زجاجي مدرج لمحلول التجربة">
       <svg viewBox="0 0 400 320" role="img" aria-labelledby="beaker-title">
         <title id="beaker-title">كأس زجاجي مدرج للمحلول</title>
         <defs>
@@ -87,6 +204,7 @@ function BeakerScene({
         <ellipse cx="200" cy="94" rx="108" ry="15" fill="#c8e8f4" fillOpacity=".08" stroke="#e4f8ff" strokeOpacity=".8" strokeWidth="5" />
         <path d="M92 94h216l-12 155q-2 23-25 23H129q-23 0-25-23L92 94Z" fill="url(#glass-shine)" stroke="#d7f4ff" strokeOpacity=".9" strokeWidth="5" />
         <rect x="95" y={262 - liquidHeight} width="210" height={liquidHeight + 20} fill={liquidColor} fillOpacity=".78" clipPath="url(#beaker-clip)" />
+        {liquidHeight > 0 && <ellipse cx="200" cy={262 - liquidHeight} rx="103" ry="7" fill={liquidColor} fillOpacity=".92" stroke="#e0f7ff" strokeOpacity=".54" strokeWidth="2" />}
         <path d="M98 150h17m-17 26h12m-12 26h17m-17 26h12" stroke="#ecfbff" strokeOpacity=".7" strokeWidth="3" />
         <path d="M115 98v128m166-128v128" stroke="#fff" strokeOpacity=".36" strokeWidth="4" />
         {hasDropper && (
@@ -106,7 +224,7 @@ function BeakerScene({
         )}
         <rect x="75" y="304" width="250" height="8" rx="4" fill="#94a3b8" />
       </svg>
-      <figcaption className="mt-1 text-center text-xs font-bold text-slate-300">كأس المعايرة · تدريج حجمي</figcaption>
+      <figcaption className="mt-1 text-center text-xs font-bold text-slate-300">كأس زجاجي مدرج · وعاء التفاعل</figcaption>
     </figure>
   );
 }
@@ -115,16 +233,18 @@ function FlaskScene({
   fillLevel,
   liquidColor,
   active,
+  experimentTitle,
 }: {
   fillLevel: number;
   liquidColor: string;
   active: boolean;
+  experimentTitle: string;
 }) {
   const liquidHeight = Math.min(112, (fillLevel / 78) * 112);
   return (
-    <figure className="w-full max-w-[390px]" aria-label="دورق مخروطي لتفاعل الخارصين والحمض">
+    <figure className="w-full max-w-[390px]" aria-label="دورق مخروطي للتفاعل">
       <svg viewBox="0 0 400 320" role="img" aria-labelledby="flask-title">
-        <title id="flask-title">دورق مخروطي مع عينة خارصين</title>
+        <title id="flask-title">دورق مخروطي للمحلول</title>
         <defs>
           <clipPath id="flask-clip">
             <path d="M173 52h54v94l83 119q12 18-15 24H105q-27-6-15-24l83-119V52Z" />
@@ -132,6 +252,7 @@ function FlaskScene({
         </defs>
         <path d="M173 52h54v94l83 119q12 18-15 24H105q-27-6-15-24l83-119V52Z" fill="#dff7ff" fillOpacity=".11" stroke="#def7ff" strokeOpacity=".92" strokeWidth="5" strokeLinejoin="round" />
         <rect x="88" y={260 - liquidHeight} width="224" height={liquidHeight + 30} fill={liquidColor} fillOpacity=".68" clipPath="url(#flask-clip)" />
+        {liquidHeight > 0 && <ellipse cx="200" cy={260 - liquidHeight} rx={Math.min(89, 46 + liquidHeight * 0.35)} ry="7" fill={liquidColor} fillOpacity=".88" stroke="#e0f7ff" strokeOpacity=".5" strokeWidth="2" />}
         <path d="M174 54h52m-50 13h48" stroke="#fff" strokeOpacity=".72" strokeWidth="4" />
         <path d="M117 256q83 12 166 0" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" />
         <path d="m142 258 14-13 13 14-10 10Zm91 5 12-15 14 13-9 10Zm-53-1 10-10 12 11-8 8Z" fill="#aebbc4" stroke="#e2e8f0" strokeWidth="2" />
@@ -142,7 +263,7 @@ function FlaskScene({
         </g>}
         <ellipse cx="200" cy="306" rx="125" ry="7" fill="#94a3b8" />
       </svg>
-      <figcaption className="mt-1 text-center text-xs font-bold text-slate-300">دورق مخروطي · تفاعل خارصين وحمض</figcaption>
+      <figcaption className="mt-1 text-center text-xs font-bold text-slate-300">دورق مخروطي · {experimentTitle}</figcaption>
     </figure>
   );
 }
@@ -204,9 +325,9 @@ function PendulumScene({ active }: { active: boolean }) {
 
 function MicroscopeScene({ active }: { active: boolean }) {
   return (
-    <figure className="w-full max-w-[450px]" aria-label="مجهر ضوئي وشريحة خلايا">
+    <figure className="w-full max-w-[450px]" aria-label="مجهر ضوئي وشريحة العينة">
       <svg viewBox="0 0 460 320" role="img" aria-labelledby="microscope-title">
-        <title id="microscope-title">مجهر ضوئي يعرض خلايا نباتية</title>
+        <title id="microscope-title">مجهر ضوئي يعرض العينة</title>
         <circle cx="335" cy="139" r="91" fill="#0f172a" stroke="#cbd5e1" strokeWidth="9" />
         <circle cx="335" cy="139" r="79" fill="#dbeafe" fillOpacity=".95" />
         <g fill="#a5b4fc" stroke="#6366f1" strokeWidth="3">
@@ -230,7 +351,7 @@ function MicroscopeScene({ active }: { active: boolean }) {
         <path d="M127 272v14h135v-14M77 298h227" fill="none" stroke="#64748b" strokeWidth="12" strokeLinecap="round" />
         <circle cx="174" cy="232" r="14" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="4" />
         <text x="335" y="255" textAnchor="middle" fill="#cbd5e1" fontSize="13">مجال الرؤية ×10</text>
-        <text x="175" y="314" textAnchor="middle" fill="#cbd5e1" fontSize="14">مجهر ضوئي · شريحة خلايا البصل</text>
+        <text x="175" y="314" textAnchor="middle" fill="#cbd5e1" fontSize="14">مجهر ضوئي · شريحة العينة</text>
       </svg>
       <figcaption className="sr-only">تظهر الخلايا بوضوح بعد ضبط البؤرة</figcaption>
     </figure>
@@ -239,9 +360,9 @@ function MicroscopeScene({ active }: { active: boolean }) {
 
 function SlideScene({ color, active }: { color: string; active: boolean }) {
   return (
-    <figure className="w-full max-w-[390px]" aria-label="شريحة عينة واختبار اليود">
+    <figure className="w-full max-w-[390px]" aria-label="شريحة عينة مع كاشف">
       <svg viewBox="0 0 400 320" role="img" aria-labelledby="slide-title">
-        <title id="slide-title">شريحة زجاجية لاختبار النشا باليود</title>
+        <title id="slide-title">شريحة زجاجية للعينة والكاشف</title>
         <ellipse cx="200" cy="261" rx="143" ry="18" fill="#020617" fillOpacity=".3" />
         <path d="M68 136q0-15 16-15h232q16 0 16 15v81q0 15-16 15H84q-16 0-16-15Z" fill="#dff7ff" fillOpacity=".22" stroke="#e0f7ff" strokeWidth="5" />
         <path d="M85 148h230v56H85Z" fill={color} fillOpacity={active ? ".86" : ".36"}>

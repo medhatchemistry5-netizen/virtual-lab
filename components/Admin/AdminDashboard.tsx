@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { seedExperiments } from "@/data/seedExperiments";
+import { InstrumentIcon, MaterialIcon } from "@/components/Instruments/InstrumentIcon";
 import { experimentRepository } from "@/lib/storage/experimentRepository";
+import { resolveToolVisualType } from "@/lib/instruments/visualType";
 import {
   parseSchoolSettings,
   readSchoolSettingsSnapshot,
@@ -13,6 +15,7 @@ import type {
   Step,
   StepAction,
   Subject,
+  ToolRef,
 } from "@/types/experiment";
 import { DEFAULT_SCHOOL_SETTINGS } from "@/types/schoolSettings";
 import { experimentSchema } from "@/lib/validation/experimentSchema";
@@ -97,6 +100,8 @@ export function AdminDashboard() {
     quantity: "",
   });
   const [importError, setImportError] = useState("");
+  const [customToolNameAr, setCustomToolNameAr] = useState("");
+  const [customToolNameEn, setCustomToolNameEn] = useState("");
 
   const toolsForSubject = useMemo(() => manualDraft?.tools ?? [], [manualDraft?.tools]);
   const materialsForSubject = useMemo(
@@ -255,6 +260,28 @@ export function AdminDashboard() {
     };
     setManualDraft({ ...manualDraft, steps: [...manualDraft.steps, step] });
     setStepDraft({ title: "", instruction: "", hint: "", action: "add", toolId, materialId: "", quantity: "" });
+  }
+
+  function addCustomTool() {
+    if (!manualDraft) return;
+    if (!customToolNameAr.trim() || !customToolNameEn.trim()) {
+      setNotice("أدخل اسم الأداة بالعربية والإنجليزية.");
+      return;
+    }
+    const toolBase = {
+      id: `custom-${crypto.randomUUID()}`,
+      nameAr: customToolNameAr.trim(),
+      nameEn: customToolNameEn.trim(),
+      icon: "◈",
+    };
+    const tool: ToolRef = {
+      ...toolBase,
+      visualType: resolveToolVisualType(toolBase),
+    };
+    setManualDraft({ ...manualDraft, tools: [...manualDraft.tools, tool] });
+    setCustomToolNameAr("");
+    setCustomToolNameEn("");
+    setNotice(`تمت إضافة الأداة بنمط عرض: ${tool.visualType}.`);
   }
 
   async function saveManualDraft(event: FormEvent<HTMLFormElement>) {
@@ -429,16 +456,36 @@ export function AdminDashboard() {
                     {allTools.filter((tool) => seedExperiments.some((experiment) => experiment.subject === manualDraft.subject && experiment.tools.some((item) => item.id === tool.id))).map((tool) => (
                       <label key={tool.id} className="flex items-center gap-2 rounded-xl bg-white p-3 text-sm">
                         <input type="checkbox" checked={manualDraft.tools.some((item) => item.id === tool.id)} onChange={(event) => setManualDraft({ ...manualDraft, tools: event.target.checked ? [...manualDraft.tools, tool] : manualDraft.tools.filter((item) => item.id !== tool.id) })} />
-                        <span>{tool.icon} {tool.nameAr}</span>
+                        <InstrumentIcon tool={tool} size={30} />
+                        <span>{tool.nameAr}</span>
                       </label>
                     ))}
                     {materialsForSubject.map((material) => (
                       <label key={material.id} className="flex items-center gap-2 rounded-xl bg-white p-3 text-sm">
                         <input type="checkbox" checked={manualDraft.materials.some((item) => item.id === material.id)} onChange={(event) => setManualDraft({ ...manualDraft, materials: event.target.checked ? [...manualDraft.materials, material] : manualDraft.materials.filter((item) => item.id !== material.id) })} />
-                        <span>{material.icon} {material.nameAr}</span>
+                        <MaterialIcon material={material} size={28} />
+                        <span>{material.nameAr}</span>
                       </label>
                     ))}
                   </div>
+                  <div className="mt-4 grid gap-2 border-t border-slate-200 pt-4 sm:grid-cols-2">
+                    <label className="text-xs font-bold">أداة مخصصة بالعربية
+                      <input value={customToolNameAr} onChange={(event) => setCustomToolNameAr(event.target.value)} placeholder="مثال: أنبوبة اختبار" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2" />
+                    </label>
+                    <label className="text-xs font-bold">اسمها بالإنجليزية
+                      <input value={customToolNameEn} onChange={(event) => setCustomToolNameEn(event.target.value)} placeholder="Example: Test tube" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2" />
+                    </label>
+                    <button type="button" onClick={addCustomTool} className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm font-bold text-sky-900 sm:col-span-2">إضافة الأداة وتحديد شكلها تلقائياً</button>
+                  </div>
+                  {manualDraft.tools.filter((tool) => !allTools.some((knownTool) => knownTool.id === tool.id)).map((tool) => (
+                    <div key={tool.id} className="mt-2 flex items-center justify-between rounded-xl bg-white p-2 text-sm">
+                      <span className="flex items-center gap-2" title={`نمط الرسم: ${tool.visualType ?? "generic"}`}>
+                        <InstrumentIcon tool={tool} size={30} />
+                        {tool.nameAr} <span className="text-xs text-slate-500">({tool.visualType})</span>
+                      </span>
+                      <button type="button" onClick={() => setManualDraft({ ...manualDraft, tools: manualDraft.tools.filter((item) => item.id !== tool.id) })} className="text-xs font-bold text-rose-700">إزالة</button>
+                    </div>
+                  ))}
                 </fieldset>
 
                 <section className="rounded-2xl border border-slate-200 p-4">
@@ -506,6 +553,18 @@ export function AdminDashboard() {
             </label>
             <label className="mt-3 block text-sm font-bold">اسم المعلم
               <input maxLength={120} value={settings.teacherName} onChange={(event) => setSettings({ ...settings, teacherName: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3" />
+            </label>
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-violet-50 p-3 text-sm">
+              <input
+                type="checkbox"
+                checked={settings.soundEnabledByDefault}
+                onChange={(event) => setSettings({ ...settings, soundEnabledByDefault: event.target.checked })}
+                className="mt-1 h-4 w-4 accent-violet-700"
+              />
+              <span>
+                <span className="block font-bold">تفعيل أصوات المختبر افتراضياً</span>
+                <span className="mt-1 block text-xs leading-5 text-slate-600">يستطيع الطالب كتم الصوت من زر السماعة في الشريط العلوي.</span>
+              </span>
             </label>
             <button className="mt-4 w-full rounded-xl bg-violet-700 px-4 py-3 font-extrabold text-white">حفظ الإعدادات</button>
           </form>

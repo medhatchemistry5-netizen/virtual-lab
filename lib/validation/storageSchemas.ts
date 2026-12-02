@@ -3,6 +3,7 @@ import { z } from "zod";
 export const schoolSettingsSchema = z.object({
   schoolName: z.string().trim().min(1).max(120),
   teacherName: z.string().trim().max(120),
+  soundEnabledByDefault: z.boolean().default(true),
 });
 
 export const labSessionSchema = z.object({

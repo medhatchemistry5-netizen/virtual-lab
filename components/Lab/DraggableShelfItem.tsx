@@ -34,7 +34,7 @@ export function DraggableShelfItem({
       onClick={onClick}
       {...listeners}
       {...attributes}
-      className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
         selected
           ? "border-sky-400 bg-sky-400/20 text-sky-100"
           : "border-slate-600 bg-slate-800/90 text-slate-300 hover:border-slate-400"

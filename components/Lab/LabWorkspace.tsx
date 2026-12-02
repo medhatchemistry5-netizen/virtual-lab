@@ -10,7 +10,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Link from "next/link";
 import type { Experiment, StepAction } from "@/types/experiment";
 import { evaluateAction, type LabAction } from "@/engine/stepEngine";
@@ -18,20 +18,52 @@ import { evaluateReaction } from "@/engine/interactionEngine";
 import { ChemistryEffectsCanvas } from "@/components/Lab/ChemistryEffectsCanvas";
 import { ExperimentApparatus } from "@/components/Lab/ExperimentApparatus";
 import { DraggableShelfItem } from "@/components/Lab/DraggableShelfItem";
+import { InstrumentIcon, MaterialIcon } from "@/components/Instruments/InstrumentIcon";
+import { VirtualHand } from "@/components/Lab/VirtualHand";
+import { playLabSound, readSoundPreferenceSnapshot, resolveSoundEnabled, SOUND_PREFERENCE_KEY } from "@/lib/audio/soundEngine";
 import { parseLabSession, readLabSessionSnapshot, updateLabSession } from "@/lib/storage/labSessionRepository";
 import { subscribeToBrowserSnapshot } from "@/lib/storage/browserStore";
+import { parseSchoolSettings, readSchoolSettingsSnapshot, SCHOOL_SETTINGS_KEY } from "@/lib/storage/schoolSettingsRepository";
 import type { LabSession, TimedObservation } from "@/types/labSession";
 
 function LabWorkbenchDropZone({ children }: { children: ReactNode }) {
   const { isOver, setNodeRef } = useDroppable({ id: "lab-workbench" });
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  function tiltStage(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!contentRef.current) return;
+    if (event.pointerType === "touch" && event.type === "pointermove") return;
+    if (event.pointerType !== "mouse" && event.pointerType !== "touch") return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const horizontal = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const vertical = (event.clientY - bounds.top) / bounds.height - 0.5;
+    const tiltStrength = event.pointerType === "touch" ? 0.45 : 1.4;
+    contentRef.current.style.setProperty("--lab-tilt-x", `${-vertical * tiltStrength}deg`);
+    contentRef.current.style.setProperty("--lab-tilt-y", `${horizontal * tiltStrength}deg`);
+  }
+
+  function resetStageTilt() {
+    contentRef.current?.style.setProperty("--lab-tilt-x", "0deg");
+    contentRef.current?.style.setProperty("--lab-tilt-y", "0deg");
+  }
+
   return (
     <div
       ref={setNodeRef}
-      className={`relative min-h-[560px] overflow-hidden bg-gradient-to-b from-sky-950 via-slate-900 to-slate-800 transition-shadow ${
+      className={`lab-workbench-stage relative min-h-[560px] overflow-hidden bg-gradient-to-b from-sky-950 via-slate-900 to-slate-800 transition-shadow ${
         isOver ? "ring-4 ring-inset ring-sky-400/70" : ""
       }`}
+      onPointerMove={tiltStage}
+      onPointerDown={tiltStage}
+      onPointerUp={resetStageTilt}
+      onPointerCancel={resetStageTilt}
+      onPointerLeave={resetStageTilt}
     >
-      {children}
+      <div className="lab-bench-surface" aria-hidden="true" />
+      <div className="lab-bench-light" aria-hidden="true" />
+      <div ref={contentRef} className="lab-stage-content">
+        {children}
+      </div>
     </div>
   );
 }
@@ -44,6 +76,20 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
     ),
     () => readLabSessionSnapshot(experiment.id),
     () => "",
+  );
+  const soundPreferenceSnapshot = useSyncExternalStore(
+    (callback) => subscribeToBrowserSnapshot(SOUND_PREFERENCE_KEY, callback),
+    readSoundPreferenceSnapshot,
+    () => "",
+  );
+  const schoolSettingsSnapshot = useSyncExternalStore(
+    (callback) => subscribeToBrowserSnapshot(SCHOOL_SETTINGS_KEY, callback),
+    readSchoolSettingsSnapshot,
+    () => "",
+  );
+  const soundEnabled = resolveSoundEnabled(
+    soundPreferenceSnapshot,
+    parseSchoolSettings(schoolSettingsSnapshot).soundEnabledByDefault,
   );
   const labSession = parseLabSession(sessionSnapshot);
   const completedIds = labSession?.completedStepIds ?? [];
@@ -177,6 +223,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
     if (!labSession?.studentOrGroupName.trim()) {
       setFeedback("أدخل اسم الطالب أو المجموعة قبل بدء التجربة.");
       setFeedbackType("error");
+      playLabSound("error", soundEnabled);
       return;
     }
 
@@ -233,6 +280,15 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
       );
       setFeedbackType(attemptedMixture && !hasChemicalReaction ? "neutral" : "success");
       setHandState(result.visualEffect === "pour" ? "pouring" : "placing");
+      if (completedIds.length + 1 >= experiment.steps.length) {
+        playLabSound("complete", soundEnabled);
+      } else if (experiment.subject === "physics") {
+        playLabSound("electrical", soundEnabled);
+      } else if (experiment.subject === "biology") {
+        playLabSound("biology", soundEnabled);
+      } else {
+        playLabSound(nextReaction.bubbles ? "bubbles" : "pour", soundEnabled);
+      }
       if (hasChemicalReaction) {
         setReactionFlash(true);
         window.setTimeout(() => setReactionFlash(false), 450);
@@ -243,6 +299,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
     } else {
       setFeedback(result.safetyWarning ? `${result.safetyWarning} ${result.message}` : result.message);
       setFeedbackType("error");
+      playLabSound("error", soundEnabled);
       setHandState("arriving");
       window.setTimeout(() => setHandState("waiting"), 900);
     }
@@ -403,7 +460,12 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
                 selected={selectedToolId === tool.id}
                 onClick={() => { chooseTool(tool.id); setHandState("arriving"); window.setTimeout(() => setHandState("holding"), 500); }}
               >
-                <span className="ml-1">{tool.icon}</span>{tool.nameAr}
+                <InstrumentIcon
+                  tool={tool}
+                  size={30}
+                  energized={appliedActions.some((entry) => entry.action.action === "switch-on")}
+                />
+                <span>{tool.nameAr}</span>
               </DraggableShelfItem>
             ))}
           </div>
@@ -418,7 +480,8 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
                   selected={selectedMaterialId === material.id}
                   onClick={() => chooseMaterial(material.id)}
                 >
-                  <span className="ml-1">{material.icon}</span>{material.nameAr}
+                  <MaterialIcon material={material} size={28} />
+                  <span>{material.nameAr}</span>
                 </DraggableShelfItem>
               ))}
             </div>
@@ -437,6 +500,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
               isHeating={isHeating}
               isComplete={completedIds.length === experiment.steps.length}
               isActive={appliedActions.length > 0}
+              focusToolId={currentStep?.condition.toolId}
             />
             <div className="z-10 mt-1 rounded-lg bg-black/50 px-4 py-2 font-mono text-sm text-emerald-300">{meterDisplay}</div>
           </div>
@@ -451,24 +515,7 @@ export function LabWorkspace({ experiment }: { experiment: Experiment }) {
             />
           )}
 
-          <motion.div
-            className="absolute bottom-6 right-12 text-7xl drop-shadow-2xl"
-            animate={
-              handState === "arriving"
-                ? { x: -70, y: -110, rotate: -12 }
-                : handState === "holding"
-                  ? { x: -45, y: -130, rotate: -8 }
-                  : handState === "pouring"
-                    ? { x: -90, y: -120, rotate: -38 }
-                    : handState === "placing"
-                      ? { x: -60, y: -80, rotate: 8 }
-                      : { x: 0, y: 0, rotate: 0 }
-            }
-            transition={{ type: "spring", stiffness: 90, damping: 14 }}
-            aria-label="يد افتراضية"
-          >
-            ✋
-          </motion.div>
+          <VirtualHand state={handState} />
 
           <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-slate-700 bg-slate-950/95 p-4">
             {currentStep ? (

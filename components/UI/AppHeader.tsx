@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { readSchoolSettingsSnapshot, SCHOOL_SETTINGS_KEY, parseSchoolSettings } from "@/lib/storage/schoolSettingsRepository";
 import { subscribeToBrowserSnapshot } from "@/lib/storage/browserStore";
+import { persistSoundPreference, readSoundPreferenceSnapshot, resolveSoundEnabled, SOUND_PREFERENCE_KEY } from "@/lib/audio/soundEngine";
 
 export function AppHeader() {
   const settingsSnapshot = useSyncExternalStore(
@@ -12,6 +13,26 @@ export function AppHeader() {
     () => "",
   );
   const settings = parseSchoolSettings(settingsSnapshot);
+  const soundPreferenceSnapshot = useSyncExternalStore(
+    (callback) => subscribeToBrowserSnapshot(SOUND_PREFERENCE_KEY, callback),
+    readSoundPreferenceSnapshot,
+    () => "",
+  );
+  const [temporarySoundPreference, setTemporarySoundPreference] = useState<boolean | null>(null);
+  const [soundNotice, setSoundNotice] = useState("");
+  const soundEnabled = temporarySoundPreference ??
+    resolveSoundEnabled(soundPreferenceSnapshot, settings.soundEnabledByDefault);
+
+  function toggleSound() {
+    const enabled = !soundEnabled;
+    if (persistSoundPreference(enabled)) {
+      setTemporarySoundPreference(null);
+      setSoundNotice("");
+      return;
+    }
+    setTemporarySoundPreference(enabled);
+    setSoundNotice("تعذر حفظ خيار الصوت في هذا المتصفح.");
+  }
 
   return (
     <header className="no-print sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur">
@@ -29,9 +50,33 @@ export function AppHeader() {
           <Link href="/" className="rounded-xl px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100">
             التجارب
           </Link>
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? "كتم الأصوات المختبرية" : "تشغيل الأصوات المختبرية"}
+            title={soundEnabled ? "الصوت مفعّل؛ اضغط للكتم" : "الصوت مكتوم؛ اضغط للتشغيل"}
+            className={`grid h-10 w-10 place-items-center rounded-xl border transition ${
+              soundEnabled
+                ? "border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M4 10v4h4l5 4V6l-5 4H4Z" strokeLinejoin="round" />
+              {soundEnabled ? (
+                <>
+                  <path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11" strokeLinecap="round" />
+                </>
+              ) : (
+                <path d="m16 9 5 6m0-6-5 6" strokeLinecap="round" />
+              )}
+            </svg>
+          </button>
           <Link href="/admin" className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-bold text-white hover:bg-sky-700">
             لوحة المعلم
           </Link>
+          {soundNotice && <span role="status" className="sr-only">{soundNotice}</span>}
         </nav>
       </div>
     </header>

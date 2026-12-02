@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { instrumentVisualTypes } from "@/types/experiment";
 
 const stepActionSchema = z.enum([
   "add",
@@ -18,6 +19,7 @@ export const toolRefSchema = z.object({
   nameAr: z.string().min(1),
   nameEn: z.string().min(1),
   icon: z.string().min(1),
+  visualType: z.enum(instrumentVisualTypes).optional(),
   capacity: z.number().positive().optional(),
   unit: z.string().optional(),
 });
