@@ -11,6 +11,14 @@ export interface ReactionRule {
 
 const reactionRules: ReactionRule[] = [
   {
+    materials: ["hydrochloric-acid", "sodium-hydroxide", "phenolphthalein"],
+    resultColor: "#f7b3ca",
+    bubbles: false,
+    gasType: "none",
+    temperatureChange: 8,
+    observation: "حدث التعادل، وأظهر الكاشف تغيراً تدريجياً إلى الوردي.",
+  },
+  {
     materials: ["hydrochloric-acid", "zinc"],
     resultColor: "#e8f4ff",
     bubbles: true,
@@ -20,11 +28,11 @@ const reactionRules: ReactionRule[] = [
   },
   {
     materials: ["hydrochloric-acid", "sodium-hydroxide"],
-    resultColor: "#f7b3ca",
+    resultColor: "#e8eef4",
     bubbles: false,
     gasType: "none",
     temperatureChange: 8,
-    observation: "حدث تفاعل التعادل وتغيرت درجة اللون.",
+    observation: "حدث تفاعل تعادل بين الحمض والقاعدة.",
   },
 ];
 

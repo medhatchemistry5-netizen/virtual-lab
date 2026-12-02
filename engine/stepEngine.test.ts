@@ -38,4 +38,23 @@ describe("evaluateAction", () => {
     expect(result.correct).toBe(false);
     expect(result.message).toContain("استخدم");
   });
+
+  it("rejects an incorrect measured amount", () => {
+    const result = evaluateAction(step, {
+      toolId: "beaker",
+      materialId: "hydrochloric-acid",
+      action: "pour",
+      quantity: 20,
+    });
+    expect(result.correct).toBe(false);
+  });
+
+  it("requires a quantity when the step specifies one", () => {
+    const result = evaluateAction(step, {
+      toolId: "beaker",
+      materialId: "hydrochloric-acid",
+      action: "pour",
+    });
+    expect(result.correct).toBe(false);
+  });
 });

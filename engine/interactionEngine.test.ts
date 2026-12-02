@@ -18,4 +18,19 @@ describe("evaluateReaction", () => {
     expect(reaction.bubbles).toBe(false);
     expect(reaction.observation).toContain("لا يحدث تفاعل");
   });
+
+  it("only shows the indicator color after adding the indicator", () => {
+    const neutralization = evaluateReaction([
+      { toolId: "beaker", materialId: "hydrochloric-acid", action: "pour", quantity: 25 },
+      { toolId: "beaker", materialId: "sodium-hydroxide", action: "pour", quantity: 25 },
+    ]);
+    const reaction = evaluateReaction([
+      { toolId: "beaker", materialId: "hydrochloric-acid", action: "pour", quantity: 25 },
+      { toolId: "beaker", materialId: "sodium-hydroxide", action: "pour", quantity: 25 },
+      { toolId: "dropper", materialId: "phenolphthalein", action: "apply-reagent", quantity: 2 },
+    ]);
+    expect(neutralization.resultColor).not.toBe("#f7b3ca");
+    expect(reaction.resultColor).toBe("#f7b3ca");
+    expect(reaction.observation).toContain("الكاشف");
+  });
 });

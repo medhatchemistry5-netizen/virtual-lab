@@ -20,10 +20,13 @@ export function evaluateAction(step: Step, action: LabAction): StepResult {
   const toolMatches = condition.toolId === action.toolId;
   const actionMatches = condition.action === action.action;
   const materialMatches = !condition.materialId || condition.materialId === action.materialId;
+  const quantityTolerance = condition.quantity === undefined
+    ? 0
+    : Math.max(0.25, Math.abs(condition.quantity) * 0.05);
   const quantityMatches =
     condition.quantity === undefined ||
-    action.quantity !== undefined ||
-    action.quantity !== undefined && Math.abs(condition.quantity - action.quantity) <= 5;
+    action.quantity !== undefined &&
+      Math.abs(condition.quantity - action.quantity) <= quantityTolerance;
   const temperatureMatches =
     condition.temperature === undefined ||
     action.temperature !== undefined && action.temperature >= condition.temperature;

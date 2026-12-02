@@ -2,6 +2,7 @@ import type { Experiment } from "@/types/experiment";
 
 const beaker = { id: "beaker", nameAr: "كأس زجاجي", nameEn: "Beaker", icon: "🥛", capacity: 250, unit: "ml" };
 const graduatedCylinder = { id: "graduated-cylinder", nameAr: "مخبار مدرج", nameEn: "Graduated cylinder", icon: "🧪", capacity: 100, unit: "ml" };
+const bunsenBurner = { id: "bunsen-burner", nameAr: "موقد افتراضي", nameEn: "Virtual burner", icon: "🔥", unit: "°C" };
 const battery = { id: "battery", nameAr: "بطارية", nameEn: "Battery", icon: "🔋", capacity: 9, unit: "V" };
 const wires = { id: "wires", nameAr: "أسلاك توصيل", nameEn: "Wires", icon: "〰️" };
 const pendulum = { id: "pendulum", nameAr: "البندول", nameEn: "Pendulum", icon: "🕰️" };
@@ -28,8 +29,8 @@ export const seedExperiments: Experiment[] = [
     theory: "تفاعل التعادل ينتج ملحاً وماءً. يعمل الفينولفثالين ككاشف في الوسط القاعدي.",
     durationMinutes: 25,
     visible: true,
-    safetyNotes: ["ارتدِ نظارات المختبر.", "لا تلمس المواد الكيميائية مباشرة.", "أبلغ المعلم فور الانسكاب."],
-    tools: [beaker, graduatedCylinder, dropper],
+    safetyNotes: ["ارتدِ نظارات المختبر.", "لا تلمس المواد الكيميائية مباشرة.", "التسخين مؤثر بصري تعليمي، وأوقفه عند ظهور تحذير الغاز."],
+    tools: [beaker, graduatedCylinder, dropper, bunsenBurner],
     materials: [acid, base, indicator],
     steps: [
       { id: "pour-acid", title: "إضافة الحمض", instruction: "اسكب 50 مل من حمض الهيدروكلوريك في الكأس الزجاجي.", action: "pour", condition: { toolId: "beaker", materialId: "hydrochloric-acid", action: "pour", quantity: 50 }, hint: "اختر الكأس أولاً ثم اسكب الحمض بكمية 50 مل.", visualEffect: "pour", safetyWarning: "احرص على النظارات عند التعامل مع الحمض." },
@@ -37,7 +38,7 @@ export const seedExperiments: Experiment[] = [
       { id: "add-indicator", title: "إضافة الكاشف", instruction: "أضف قطرتين من الفينولفثالين.", action: "apply-reagent", condition: { toolId: "dropper", materialId: "phenolphthalein", action: "apply-reagent", quantity: 2 }, hint: "استخدم القطارة وأضف قطرتين فقط.", visualEffect: "mix" },
       { id: "observe-change", title: "تسجيل النتيجة", instruction: "لاحظ تغير اللون وسجل الملاحظة النهائية.", action: "observe", condition: { toolId: "beaker", action: "observe" }, hint: "سجل اللون والنطاق التقريبي لـpH.", visualEffect: "observe" },
     ],
-    outcome: { finalColor: "#f7b3ca", bubbles: false, gasType: "none", temperature: 27, meterReadings: { pH: 8.2, temperature: 27 }, observations: ["تغير لون المحلول تدريجياً.", "أصبح الوسط قاعدياً تقريباً."], conclusion: "بيّنت إضافة القاعدة والكاشف حدوث تفاعل تعادل وتغيراً ظاهراً في الوسط." },
+    outcome: { finalColor: "#f7b3ca", bubbles: false, gasType: "none", temperature: 33, meterReadings: { pH: 8.2, temperature: 33 }, observations: ["تغير لون المحلول تدريجياً.", "أصبح الوسط قاعدياً تقريباً."], conclusion: "بيّنت إضافة القاعدة والكاشف حدوث تفاعل تعادل وتغيراً ظاهراً في الوسط." },
     quiz: [{ id: "acid-base-q1", prompt: "ماذا يمثل تغير لون الفينولفثالين؟", options: ["تغير درجة الحرارة", "وجود وسط قاعدي", "تكون غاز"], answerIndex: 1 }],
   },
   {
